@@ -399,7 +399,7 @@
     <div class="deck-description-editor"><label for="builder-deck-description">デッキ説明</label><textarea id="builder-deck-description" maxlength="2000" rows="5" placeholder="このデッキのコンセプトや使い方など"></textarea><div class="description-counter"><span id="builder-description-count">0</span> / 2000文字</div></div>
     <div class="deck-summary-panel"><div><strong id="deck-total-count">0</strong><span>枚</span></div><div id="deck-visibility-badge" class="visibility-badge">非公開</div><button id="builder-visibility-button" type="button" class="outline-button">公開設定</button></div>
     <div id="deck-type-stats" class="deck-type-stats"></div>
-    <div id="deck-pile-tabs" class="segmented-tabs deck-pile-tabs" role="tablist" aria-label="編集するデッキ"><button id="main-pile-tab" class="active" type="button" role="tab" aria-selected="true">メインデッキ</button><button id="territory-pile-tab" type="button" role="tab" aria-selected="false">領地デッキ</button><button id="reserve-pile-tab" type="button" role="tab" aria-selected="false">予備デッキ</button></div>
+    <div id="deck-pile-tabs" class="segmented-tabs deck-pile-tabs" role="tablist" aria-label="編集するデッキ"><button id="main-pile-tab" class="active" type="button" role="tab" aria-selected="true">基礎デッキ</button><button id="territory-pile-tab" type="button" role="tab" aria-selected="false">領土デッキ</button><button id="reserve-pile-tab" type="button" role="tab" aria-selected="false">予備デッキ</button></div>
     <div class="deck-pile-summary-row"><p id="selected-pile-count" class="status-line"></p><div id="deck-order-buttons" class="deck-order-toolbar" aria-label="デッキの並び替え"><button type="button" data-sort-field="id">ID順</button><button type="button" data-sort-field="name">名前順</button><button type="button" data-sort-field="type">タイプ順</button><button type="button" data-sort-field="species">種族順</button><button type="button" data-sort-field="cost">コスト順</button><button type="button" data-sort-field="atk">ATK順</button><button type="button" data-sort-field="def">DEF順</button></div></div><p class="reorder-help">カード画像をドラッグ＆ドロップして並び替えできます。デッキ領域の選択部分へドロップすると、そのデッキへ移動・追加できます。</p><div id="builder-main-reserve-zones" hidden></div><div id="main-selected-cards-strip" hidden></div><div id="reserve-selected-cards-strip" hidden></div><div id="selected-cards-strip" class="selected-cards-strip territory-selected-cards-strip" aria-label="選択中のデッキに入っているカード"></div>
     <div id="builder-tools" class="toolbar-panel">
       <button id="builder-filter-button" class="toolbar-icon-button" type="button" aria-label="検索条件を開く" title="カード種別などの条件">⌄</button>
@@ -460,7 +460,7 @@
     <div class="preview-count"><span>デッキ合計（3領域）</span><strong id="preview-total-count"></strong></div>
     <div id="preview-card-sections" class="preview-card-sections">
       <section class="preview-zone">
-        <div class="preview-zone-heading"><h2>メインデッキ</h2><strong id="preview-main-count">0枚</strong></div>
+        <div class="preview-zone-heading"><h2>基礎デッキ</h2><strong id="preview-main-count">0枚</strong></div>
         <div id="preview-main-card-list" class="preview-card-grid"></div>
       </section>
       <section class="preview-zone">

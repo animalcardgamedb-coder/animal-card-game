@@ -1,4 +1,18 @@
 /*
+  HTMLに埋め込むカードデータを安全にエスケープする。
+  カードテキスト中の <ムーブ> などをHTMLタグとして解釈させない。
+*/
+function escapeCardDisplayHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+/*
   アイコンの列数を適用
 */
 function applyIconGrid() {
@@ -133,10 +147,10 @@ function displayCards(
             : `
               <p>
                 ATK：
-                ${item.atk}
+                ${escapeCardDisplayHtml(item.atk)}
                 ／
                 DEF：
-                ${item.def}
+                ${escapeCardDisplayHtml(item.def)}
               </p>
             `;
 
@@ -153,8 +167,8 @@ function displayCards(
             item.image_url
               ? `
                 <img
-                  src="${item.image_url}"
-                  alt="${name}"
+                  src="${escapeCardDisplayHtml(item.image_url)}"
+                  alt="${escapeCardDisplayHtml(name)}"
                   class="list-card-image"
                 >
               `
@@ -164,33 +178,33 @@ function displayCards(
           <div class="list-card-info">
 
             <h2>
-              ${name}
+              ${escapeCardDisplayHtml(name)}
             </h2>
 
             <p>
               読み：
-              ${item.reading || ""}
+              ${escapeCardDisplayHtml(item.reading || "")}
             </p>
 
             <p>
               コスト：
-              ${item.cost || ""}
+              ${escapeCardDisplayHtml(item.cost || "")}
             </p>
 
             <p>
               タイプ：
-              ${type || ""}
+              ${escapeCardDisplayHtml(type || "")}
             </p>
 
             <p>
               種属：
-              ${item.species || ""}
+              ${escapeCardDisplayHtml(item.species || "")}
             </p>
 
             ${statsHtml}
 
             <p>
-              ${item.effect_text || ""}
+              ${escapeCardDisplayHtml(item.effect_text || "").replace(/\r?\n/g, "<br>")}
             </p>
 
           </div>

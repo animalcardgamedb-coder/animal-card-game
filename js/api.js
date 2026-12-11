@@ -119,6 +119,26 @@ window.updateCachedUserTagData = function(userTags, cardUserTags) {
   } catch (_) {}
 };
 
+function showInitialCardDataLoadError_(result) {
+  const list = document.getElementById("card-list");
+  if (!list || readCardDataCache_()) return;
+
+  list.replaceChildren();
+  const message = document.createElement("p");
+  message.setAttribute("role", "alert");
+  message.textContent = "カードデータを読み込めませんでした。(" +
+    String(result.error || "通信エラー") +
+    ") ネットワークを確認して、もう一度お試しください。";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.textContent = "再読み込み";
+  retry.addEventListener("click", () => {
+    list.textContent = "カードデータを再取得しています……";
+    loadCards(true);
+  });
+  list.append(message, retry);
+}
+
 function loadCards(forceRefresh = false, onComplete) {
   const cache = readCardDataCache_();
   const shouldRefreshForSchedule = !cache || cache.savedAt < latestScheduledCardSyncAt_();
@@ -138,7 +158,17 @@ function loadCards(forceRefresh = false, onComplete) {
 
   const script = document.createElement("script");
   const request = { script, callbacks: [], timer: null, finished: false };
-  if (typeof onComplete === "function") request.callbacks.push(onComplete);
+  if (typeof onComplete === "function") {
+    request.callbacks.push(onComplete);
+  } else if (!cache) {
+    request.callbacks.push(result => {
+      if (!result.success) showInitialCardDataLoadError_(result);
+    });
+  }
+  if (!cache) {
+    const list = document.getElementById("card-list");
+    if (list) list.textContent = "カードデータを取得しています……";
+  }
   activeCardDataRequest = request;
 
   function finish(success, result = {}) {

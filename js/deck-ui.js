@@ -366,7 +366,7 @@
       button.textContent = button.dataset.sortField === state.lastSortField ? button.dataset.sortLabel || button.textContent : button.dataset.sortField === "id" ? "ID順" : button.dataset.sortField === "name" ? "名前順" : button.dataset.sortField === "type" ? "タイプ順" : button.dataset.sortField === "species" ? "種族順" : button.dataset.sortField === "cost" ? "コスト順" : button.dataset.sortField === "atk" ? "ATK順" : "DEF順";
     });
     const selectedCount = selectedCards.reduce((a,c)=>a+Number(c.quantity||1),0);
-    $("selected-pile-count").textContent=(state.pile==="territory"?"領土デッキ：":state.pile==="reserve"?"予備デッキ：":"メインデッキ：")+selectedCount+"枚";
+    $("selected-pile-count").textContent=(state.pile==="territory"?"領土デッキ：":state.pile==="reserve"?"予備デッキ：":"基礎デッキ：")+selectedCount+"枚";
     if(!state.publicView)renderBuilderCards();
   }
   function renderPileStrip(strip,cards,pile){
@@ -453,7 +453,7 @@
     let timer=null,longPressed=false;
     const cancel=()=>{if(timer)clearTimeout(timer);timer=null;};
     const open=event=>{if(!item||state.publicView)return;event?.preventDefault?.();event?.stopPropagation?.();longPressed=true;const menu=document.createElement("div");menu.className="builder-add-choice-popover";menu.setAttribute("role","menu");
-      const close=()=>{menu.remove();document.removeEventListener("pointerdown",outside,true);};[["メインデッキに追加","main"],["予備デッキに追加","reserve"]].forEach(([label,pile])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=e=>{e.preventDefault();e.stopPropagation();close();void addCardToPile(item,pile);};menu.append(b);});
+      const close=()=>{menu.remove();document.removeEventListener("pointerdown",outside,true);};[["基礎デッキに追加","main"],["予備デッキに追加","reserve"]].forEach(([label,pile])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=e=>{e.preventDefault();e.stopPropagation();close();void addCardToPile(item,pile);};menu.append(b);});
       document.body.append(menu);const r=addButton.getBoundingClientRect(),w=Math.min(220,window.innerWidth-20);menu.style.width=w+"px";menu.style.left=Math.max(10,Math.min(window.innerWidth-w-10,r.left+r.width/2-w/2))+"px";menu.style.top=Math.min(window.innerHeight-menu.offsetHeight-10,r.bottom+6)+"px";const outside=e=>{if(!menu.contains(e.target)&&e.target!==addButton)close();};setTimeout(()=>document.addEventListener("pointerdown",outside,true),0);
     };
     addButton.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;longPressed=false;cancel();timer=setTimeout(()=>open(e),550);});addButton.addEventListener("pointerup",cancel);addButton.addEventListener("pointercancel",cancel);addButton.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")cancel();});
@@ -601,7 +601,7 @@
   }
   function drawOneMain() {
     const deck = state.deck; if (!deck) return;
-    const helper = { _used: state._drawMainUsed || new Set() }; const card=drawRandom(deckCards(deck),helper); state._drawMainUsed=helper._used; if(card) state.drawMain.push(card); else $("draw-status").textContent="メインデッキからこれ以上ドローできません。"; renderDraw();
+    const helper = { _used: state._drawMainUsed || new Set() }; const card=drawRandom(deckCards(deck),helper); state._drawMainUsed=helper._used; if(card) state.drawMain.push(card); else $("draw-status").textContent="基礎デッキからこれ以上ドローできません。"; renderDraw();
   }
   function drawOneTerritory() {
     const deck = state.deck; if (!deck) return;
@@ -805,7 +805,7 @@
     $("preview-updated-at").textContent = (stamp ? "更新日：" + stamp.toLocaleDateString("ja-JP") + "　" : "") + (deck.isPublic ? "公開デッキ" : "非公開デッキ");
     const expandCopies = Boolean($("preview-expand-copies")?.checked);
     const sections = [
-      { cards: mainCards, title: "メインデッキ", gridId: "preview-main-card-list", countId: "preview-main-count" },
+      { cards: mainCards, title: "基礎デッキ", gridId: "preview-main-card-list", countId: "preview-main-count" },
       { cards: territories, title: "領土デッキ", gridId: "preview-territory-card-list", countId: "preview-territory-count" },
       { cards: reserves, title: "予備デッキ", gridId: "preview-reserve-card-list", countId: "preview-reserve-count" }
     ];
@@ -873,7 +873,7 @@
   function readTags(text) { return [...new Set(String(text || "").split(/[、,，]/).map(tag => tag.trim()).filter(Boolean))].slice(0, 12).map(tag => tag.slice(0, 24)); }
   function getExportSections(deck) {
     return [
-      { key: "main", title: "メインデッキ", cards: deckCards(deck) },
+      { key: "main", title: "基礎デッキ", cards: deckCards(deck) },
       { key: "territory", title: "領土デッキ", cards: territoryCards(deck) },
       { key: "reserve", title: "予備デッキ", cards: reserveCards(deck) }
     ].filter(section => section.cards.length);
@@ -1279,7 +1279,7 @@
       const key = String(externalId);
       output[key] = Math.min(99, (Number(output[key]) || 0) + Math.max(1, Number(entry.quantity) || 1));
     });
-    addZone(deckCards(deck), "main", mainDeck, "メインデッキ");
+    addZone(deckCards(deck), "main", mainDeck, "基礎デッキ");
     addZone(territoryCards(deck), "territory", territoryDeck, "領土デッキ");
     addZone(Array.isArray(deck.reserveCards) ? deck.reserveCards : [], "main", reserveDeck, "予備デッキ");
     addZone(Array.isArray(deck.considerationCards) ? deck.considerationCards : [], "main", considerationDeck, "検討中");
@@ -1450,7 +1450,7 @@
         { pile: "territory", entries: territories }
       ].flatMap(group => group.entries.map(entry => ({ ...entry, __pile: group.pile })));
       if (!sourceEntries.length) {
-        throw new Error("このJSONにはメインデッキ／領地デッキのカード一覧がありません。サイトから書き出したデッキJSONを選択してください。");
+        throw new Error("このJSONには基礎デッキ／領土デッキのカード一覧がありません。サイトから書き出したデッキJSONを選択してください。");
       }
 
       const expectedCopies = sourceEntries.reduce((sum, entry) => sum + Math.max(1, Math.floor(Number(entry.quantity) || 1)), 0);
