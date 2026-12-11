@@ -763,7 +763,7 @@ window.animalDeckApp = {
           quantity: Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)))
         };
       }).filter(Boolean);
-      main = convertZone(data.mainDeck, "main", "メインデッキ");
+      main = convertZone(data.mainDeck, "main", "基礎デッキ");
       territory = convertZone(data.territoryDeck, "territory", "領土デッキ");
       reserve = convertZone(data.reserveDeck, "main", "予備デッキ");
       consideration = convertZone(data.considerationDeck, "main", "検討中");
