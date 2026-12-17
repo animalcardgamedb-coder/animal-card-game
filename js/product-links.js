@@ -1,4 +1,3 @@
-/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /*
  * 購入先検索と収録パック・デッキの表示。
  * 通常の購入検索URLはフロントエンドで生成します。
