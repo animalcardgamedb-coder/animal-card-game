@@ -11,7 +11,7 @@
 4. 既存 `Import.gs` の `importBulkHtml()` と `parseCardBlock()` を更新し、RYOも含めてすべて `Cards` へ `card_id` / `card_name` / `card_type` の列で登録します。領土の `card_type` は `領土`、RYOのIDはそのままです。
 5. `Spreadsheet.gs` の `getIdSortInfo()` でRYOの並び順を他のカードIDより後ろにします。更新・並び替えは必ず行全体で行います。
 6. `MonthlyOfficialSync.gs` の `updateImportedSourceUrls_()` はRYOの公式URLも `Cards.card_id` へ保存します。旧 `Territories` の同ID行も残し、互換性のため更新対象から外しません。
-7. Webアプリの既存デプロイを更新する前に、テスト用のシートコピーでAPIの各ページを確認します。問題がなければ `Cards` の最初の空行へ、`Territories` から15列へ変換する式を一度貼り、値のみへ置き換えます。既存 `Territories` シートはその後も削除しません。
+7. GASエディタで `testCardDataApiPagesReadOnly` を実行し、最初の2ページ・総件数・処理時間を確認します。この確認関数はデータを書き換えません。問題がなければサイトとGASを同時に公開した後、`migrateLegacyTerritoriesToCards` を1回実行してCardsへ統合します。この関数はRYOカードをIDで照合して登録・更新し、既存の `Territories` シートは削除しません。移行結果の件数とIDを確認してください。
 
 フロント側は `resource=cards&offset=...&limit=50` をJSONPで逐次呼び出します。完全な取得前にキャッシュを書かず、同じページを開いたまま再試行する場合は失敗した位置から続けます。ページを離れて再訪したときは不完全データを使わず、先頭から安全に取得し直します。v2の完全キャッシュは読み込み可能です。Firebaseのデッキ保存形式は変更しません。
 
