@@ -1,4 +1,19 @@
+/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 # GAS・スプレッドシート連携の追加手順
+
+## Cardsへの領土カード統合と50件ずつの読み込み
+
+`Cards` をカード一覧の唯一の取込先にします。既存の `Territories` シートは互換読み込み専用で残し、削除しません。領土かどうかは `card_type` の値 `領土` で判定し、APIの従来の `cards` / `territories` 配列へ分けて返すため、Firestoreの `cards` / `territoryCards` / `reserveCards` の構造と既存IDは変わりません。
+
+1. `DeckMakerCardApi.gs` を既存のApps Scriptプロジェクトへ新しいファイルとして追加します。
+2. `Main.gs` の `doGet(e)` の先頭で `resource === "cards"` を判定し、`getCardDataApiPage_(e.parameter.offset, e.parameter.limit)` を `createJsonResponse(..., e.parameter.prefix || "")` で返します。
+3. `Main.gs` の従来の一括レスポンスでも、`const unified = getUnifiedCardLists_()` の `cards` と `territories` を使います。従来のJSONP利用者との互換性を維持します。
+4. 既存 `Import.gs` の `importBulkHtml()` と `parseCardBlock()` を更新し、RYOも含めてすべて `Cards` へ `card_id` / `card_name` / `card_type` の列で登録します。領土の `card_type` は `領土`、RYOのIDはそのままです。
+5. `Spreadsheet.gs` の `getIdSortInfo()` でRYOの並び順を他のカードIDより後ろにします。更新・並び替えは必ず行全体で行います。
+6. `MonthlyOfficialSync.gs` の `updateImportedSourceUrls_()` はRYOの公式URLも `Cards.card_id` へ保存します。旧 `Territories` の同ID行も残し、互換性のため更新対象から外しません。
+7. Webアプリの既存デプロイを更新する前に、テスト用のシートコピーでAPIの各ページを確認します。問題がなければ `Cards` の最初の空行へ、`Territories` から15列へ変換する式を一度貼り、値のみへ置き換えます。既存 `Territories` シートはその後も削除しません。
+
+フロント側は `resource=cards&offset=...&limit=50` をJSONPで逐次呼び出します。完全な取得前にキャッシュを書かず、同じページを開いたまま再試行する場合は失敗した位置から続けます。ページを離れて再訪したときは不完全データを使わず、先頭から安全に取得し直します。v2の完全キャッシュは読み込み可能です。Firebaseのデッキ保存形式は変更しません。
 
 このフォルダーはGitHub Pages側のコードとは別に、既存のGoogle Apps Scriptプロジェクトへ追加するための補助コードです。GitHubへ反映しただけではスプレッドシートやGASは変更されません。
 

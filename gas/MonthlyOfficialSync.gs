@@ -1,3 +1,4 @@
+/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /**
  * 公式サイトのカードリストと商品カタログを定期同期する。
  *
@@ -427,7 +428,7 @@ function updateImportedSourceUrls_(items, sourceUrl) {
     }
   });
 
-  updateSourceUrlColumn_(ss.getSheetByName("Cards"), "card_id", cardIds, sourceUrl);
+  updateSourceUrlColumn_(ss.getSheetByName("Cards"), "card_id", cardIds.concat(territoryIds), sourceUrl);
   updateSourceUrlColumn_(ss.getSheetByName("Territories"), "territory_id", territoryIds, sourceUrl);
 }
 

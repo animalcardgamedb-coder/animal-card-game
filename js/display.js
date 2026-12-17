@@ -1,3 +1,4 @@
+/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /*
   HTMLに埋め込むカードデータを安全にエスケープする。
   カードテキスト中の <ムーブ> などをHTMLタグとして解釈させない。
@@ -67,7 +68,8 @@ function applyRulesTooltips(element) {
 }
 
 function displayCards(
-  cards
+  cards,
+  options = {}
 ) {
   const cardList =
     document.getElementById(
@@ -86,12 +88,12 @@ function displayCards(
     return;
   }
 
-  cardList.innerHTML = "";
+  if (!options.append) cardList.replaceChildren();
 
   resultCount.textContent =
-    `検索結果：${cards.length}件`;
+    `検索結果：${options.resultTotal ?? cards.length}件`;
 
-  if (cards.length === 0) {
+  if (cards.length === 0 && !options.append) {
     cardList.innerHTML =
       "<p>該当するデータがありません。</p>";
     return;
@@ -259,8 +261,8 @@ function displayCards(
         ) {
           cardElement.innerHTML = `
             <img
-              src="${item.image_url}"
-              alt="${name}"
+              src="${escapeCardDisplayHtml(item.image_url)}"
+              alt="${escapeCardDisplayHtml(name)}"
               class="icon-card-image"
             >
           `;

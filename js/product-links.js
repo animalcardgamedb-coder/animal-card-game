@@ -1,3 +1,4 @@
+/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /*
  * 購入先検索と収録パック・デッキの表示。
  * 通常の購入検索URLはフロントエンドで生成します。
@@ -145,8 +146,8 @@
   }
 
   function findAffiliateRow(item) {
-    if (!AFFILIATE_LINKS_ENABLED || !item || item.territory_id) return null;
-    const id = String(item.card_id || "").trim();
+    if (!AFFILIATE_LINKS_ENABLED || !item) return null;
+    const id = String(item.card_id || item.territory_id || "").trim();
     const rows = Array.isArray(window.appState && window.appState.affiliateLinks) ? window.appState.affiliateLinks : [];
     return rows.find(row => readValue(row, ["card_id", "カードID"]) === id) || null;
   }
