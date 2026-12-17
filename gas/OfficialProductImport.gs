@@ -76,8 +76,7 @@ function importOfficialProductCatalog() {
   }
 
   const masterItems = []
-    .concat(readProductMasterIndex_("Cards", "カード", "card_id", "card_name"))
-    .concat(readProductMasterIndex_("Territories", "領土", "territory_id", "territory_name"));
+    .concat(readProductMasterIndex_("Cards", "カード", "card_id", "card_name"));
 
   let added = 0;
   let updated = 0;
