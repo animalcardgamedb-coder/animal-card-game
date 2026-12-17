@@ -1,3 +1,18 @@
+/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
+/*
+  HTMLに埋め込むカードデータを安全にエスケープする。
+  カードテキスト中の <ムーブ> などをHTMLタグとして解釈させない。
+*/
+function escapeCardDisplayHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 /*
   アイコンの列数を適用
 */
@@ -53,7 +68,8 @@ function applyRulesTooltips(element) {
 }
 
 function displayCards(
-  cards
+  cards,
+  options = {}
 ) {
   const cardList =
     document.getElementById(
@@ -72,12 +88,12 @@ function displayCards(
     return;
   }
 
-  cardList.innerHTML = "";
+  if (!options.append) cardList.replaceChildren();
 
   resultCount.textContent =
-    `検索結果：${cards.length}件`;
+    `検索結果：${options.resultTotal ?? cards.length}件`;
 
-  if (cards.length === 0) {
+  if (cards.length === 0 && !options.append) {
     cardList.innerHTML =
       "<p>該当するデータがありません。</p>";
     return;
@@ -133,10 +149,10 @@ function displayCards(
             : `
               <p>
                 ATK：
-                ${item.atk}
+                ${escapeCardDisplayHtml(item.atk)}
                 ／
                 DEF：
-                ${item.def}
+                ${escapeCardDisplayHtml(item.def)}
               </p>
             `;
 
@@ -153,8 +169,8 @@ function displayCards(
             item.image_url
               ? `
                 <img
-                  src="${item.image_url}"
-                  alt="${name}"
+                  src="${escapeCardDisplayHtml(item.image_url)}"
+                  alt="${escapeCardDisplayHtml(name)}"
                   class="list-card-image"
                 >
               `
@@ -164,33 +180,33 @@ function displayCards(
           <div class="list-card-info">
 
             <h2>
-              ${name}
+              ${escapeCardDisplayHtml(name)}
             </h2>
 
             <p>
               読み：
-              ${item.reading || ""}
+              ${escapeCardDisplayHtml(item.reading || "")}
             </p>
 
             <p>
               コスト：
-              ${item.cost || ""}
+              ${escapeCardDisplayHtml(item.cost || "")}
             </p>
 
             <p>
               タイプ：
-              ${type || ""}
+              ${escapeCardDisplayHtml(type || "")}
             </p>
 
             <p>
               種属：
-              ${item.species || ""}
+              ${escapeCardDisplayHtml(item.species || "")}
             </p>
 
             ${statsHtml}
 
             <p>
-              ${item.effect_text || ""}
+              ${escapeCardDisplayHtml(item.effect_text || "").replace(/\r?\n/g, "<br>")}
             </p>
 
           </div>
@@ -245,8 +261,8 @@ function displayCards(
         ) {
           cardElement.innerHTML = `
             <img
-              src="${item.image_url}"
-              alt="${name}"
+              src="${escapeCardDisplayHtml(item.image_url)}"
+              alt="${escapeCardDisplayHtml(name)}"
               class="icon-card-image"
             >
           `;

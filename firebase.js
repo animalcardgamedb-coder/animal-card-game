@@ -1,3 +1,4 @@
+/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
 import {
   createUserWithEmailAndPassword,
@@ -763,7 +764,7 @@ window.animalDeckApp = {
           quantity: Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)))
         };
       }).filter(Boolean);
-      main = convertZone(data.mainDeck, "main", "メインデッキ");
+      main = convertZone(data.mainDeck, "main", "基礎デッキ");
       territory = convertZone(data.territoryDeck, "territory", "領土デッキ");
       reserve = convertZone(data.reserveDeck, "main", "予備デッキ");
       consideration = convertZone(data.considerationDeck, "main", "検討中");
@@ -855,7 +856,8 @@ window.animalDeckApp = {
       const name = String(card.name || "カード").trim().slice(0, 100);
       const quantity = Math.max(1, Math.min(99, Number(card.quantity) || 1));
       if (!itemId) throw new Error("カードIDを確認できませんでした。");
-      return { itemId: itemId.startsWith("card:") ? itemId : "card:" + itemId.replace(/^territory:/, ""), name, quantity };
+      const normalizedItemId = /^(card|territory):/.test(itemId) ? itemId : "card:" + itemId;
+      return { itemId: normalizedItemId, name, quantity };
     });
     await updateDoc(doc(db, "decks", selectedDeckId), { [field]: clean, updatedAt: serverTimestamp() });
     invalidatePublicDeckCache();
@@ -866,7 +868,10 @@ window.animalDeckApp = {
   async addCard(item, pile = "main") {
     if (!selectedDeck) throw new Error("先にデッキを選択してください。");
     const rawId = String(item?.card_id || item?.territory_id || item?.itemId || "");
-    const id = `${pile === "territory" ? "territory" : "card"}:${rawId.replace(/^(card|territory):/, "")}`;
+    const isTerritory = Boolean(item?.territory_id) || String(rawId).startsWith("territory:");
+    if (pile === "main" && isTerritory) throw new Error("領土カードは基礎デッキには登録できません。");
+    if (pile === "territory" && !isTerritory) throw new Error("領土デッキには領土カードを登録してください。");
+    const id = `${pile === "territory" || (pile === "reserve" && isTerritory) ? "territory" : "card"}:${rawId.replace(/^(card|territory):/, "")}`;
     const name = String(item?.card_name || item?.territory_name || item?.name || "");
     if (!rawId || !name) throw new Error("カードIDを確認できませんでした。");
     const field = pile === "territory" ? "territoryCards" : pile === "reserve" ? "reserveCards" : "cards";
@@ -874,10 +879,10 @@ window.animalDeckApp = {
     if (pile === "territory" && !canAddTerritoryCardToList(item, cards)) return this.current();
     if (pile === "reserve") {
       const total = cards.reduce((sum, card) => sum + Math.max(1, Number(card.quantity) || 1), 0);
-      const existing = cards.find(card => String(card.itemId) === id);
+      const existing = cards.find(card => String(card.itemId).replace(/^(card|territory):/, "") === id.replace(/^(card|territory):/, ""));
       if (total >= 15) throw new Error("予備デッキは合計15枚までです。");
     }
-    const found = cards.find(card => String(card.itemId) === id);
+    const found = cards.find(card => String(card.itemId).replace(/^(card|territory):/, "") === id.replace(/^(card|territory):/, ""));
     if (found) found.quantity = Math.min(99, Number(found.quantity || 1) + 1);
     else cards.push({ itemId: id, name, quantity: 1 });
     return this.saveCards(cards, pile);
