@@ -1,4 +1,3 @@
-/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /**
  * Paginated card API for the unified Cards sheet.
  * Add this file to the existing spreadsheet-bound Apps Script project.
@@ -21,21 +20,7 @@ function getCardDataApiPage_(offset, limit) {
   if (!idColumn) throw new Error("Cardsシートにcard_id列がありません。");
 
   const cardCount = Math.max(0, lastRow - 1);
-  const readStartedAt = Date.now();
-  const cardIds = cardCount
-    ? cardsSheet.getRange(2, idColumn, cardCount, 1).getDisplayValues().flat().map(value => String(value || "").trim().toUpperCase()).filter(Boolean)
-    : [];
-  const cardIdSet = new Set(cardIds);
-  const readMs = Date.now() - readStartedAt;
-
-  // Keep the old Territories sheet as a compatibility source until all old
-  // RYO rows have been copied to Cards. Duplicate IDs are omitted automatically.
-  const legacyTerritories = typeof getSheetData === "function" ? getSheetData("Territories") : [];
-  const legacyOnly = legacyTerritories.filter(item => {
-    const id = String(item.territory_id || "").trim().toUpperCase();
-    return id && !cardIdSet.has(id);
-  });
-  const totalCount = cardCount + legacyOnly.length;
+  const totalCount = cardCount;
   const pageStart = Math.min(safeOffset, totalCount);
   const pageEnd = Math.min(pageStart + safeLimit, totalCount);
   const pageRows = [];
@@ -47,12 +32,6 @@ function getCardDataApiPage_(offset, limit) {
       pageRows.push(...sheetToObjects([headers].concat(rows)));
     }
   }
-  if (pageEnd > cardCount) {
-    const legacyStart = Math.max(0, pageStart - cardCount);
-    const legacyEnd = Math.min(legacyOnly.length, pageEnd - cardCount);
-    pageRows.push(...legacyOnly.slice(legacyStart, legacyEnd));
-  }
-
   const cards = [];
   const territories = [];
   pageRows.forEach(item => {
@@ -78,7 +57,7 @@ function getCardDataApiPage_(offset, limit) {
     offset: pageStart,
     nextOffset,
     complete: nextOffset === null,
-    timings: { sheetReadMs: readMs, serverTotalMs: Date.now() - startedAt }
+    timings: { serverTotalMs: Date.now() - startedAt }
   };
 
   if (pageStart === 0) {
@@ -101,8 +80,6 @@ function getCardDataApiPage_(offset, limit) {
 /** Legacy full-response shape for previously loaded frontend versions. */
 function getUnifiedCardLists_() {
   const cards = typeof getSheetData === "function" ? getSheetData("Cards") : [];
-  const legacyTerritories = typeof getSheetData === "function" ? getSheetData("Territories") : [];
-  const seenTerritoryIds = new Set();
   const normalCards = [];
   const territories = [];
 
@@ -115,29 +92,12 @@ function getUnifiedCardLists_() {
         territory_name: String(item.territory_name || item.card_name || item.name || ""),
         territory_type: String(item.territory_type || item.card_type || item.type || "領土")
       };
-      if (territory.territory_id) {
-        const id = territory.territory_id.trim().toUpperCase();
-        seenTerritoryIds.add(id);
-        territories.push(territory);
-      }
+      if (territory.territory_id) territories.push(territory);
     } else {
       normalCards.push(item);
     }
   });
 
-  legacyTerritories.forEach(item => {
-    const territory = {
-      ...item,
-      territory_id: String(item.territory_id || item.card_id || item.id || ""),
-      territory_name: String(item.territory_name || item.card_name || item.name || ""),
-      territory_type: String(item.territory_type || item.card_type || item.type || "領土")
-    };
-    const id = territory.territory_id.trim().toUpperCase();
-    if (id && !seenTerritoryIds.has(id)) {
-      seenTerritoryIds.add(id);
-      territories.push(territory);
-    }
-  });
   return { cards: normalCards, territories: territories };
 }
 
@@ -165,10 +125,14 @@ function testCardDataApiPagesReadOnly() {
 }
 
 /**
- * Idempotently copy legacy RYO records into Cards and leave Territories intact.
- * Run only after the updated API and site code have been published together.
+ * Copy RYO records only while the old Territories sheet still exists.
+ * This is a harmless no-op after the one-time migration and sheet cleanup.
  */
 function migrateLegacyTerritoriesToCards() {
+  const ss = getDatabaseSpreadsheet();
+  if (!ss.getSheetByName("Territories")) {
+    return { success: true, migrated: 0, alreadyUnified: true, ids: [] };
+  }
   const source = getSheetData("Territories");
   const toCellValue = value => Array.isArray(value) ? value.join(" / ") : String(value || "");
   const territories = source.filter(item => /^RYO-\d{3}$/i.test(String(item.territory_id || "")));
