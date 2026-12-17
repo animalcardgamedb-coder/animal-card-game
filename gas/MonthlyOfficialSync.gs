@@ -1,4 +1,3 @@
-/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /**
  * 公式サイトのカードリストと商品カタログを定期同期する。
  *
@@ -402,7 +401,7 @@ function normalizeOfficialCardListUrl_(rawUrl) {
 
 /**
  * importBulkHtml の結果から対象IDを集め、実際に取得した公式ページURLを
- * Cards / Territories の source_url に保存する。
+ * 領土カードを含むすべての source_url をCardsに保存する。
  */
 function updateImportedSourceUrls_(items, sourceUrl) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -429,7 +428,6 @@ function updateImportedSourceUrls_(items, sourceUrl) {
   });
 
   updateSourceUrlColumn_(ss.getSheetByName("Cards"), "card_id", cardIds.concat(territoryIds), sourceUrl);
-  updateSourceUrlColumn_(ss.getSheetByName("Territories"), "territory_id", territoryIds, sourceUrl);
 }
 
 
