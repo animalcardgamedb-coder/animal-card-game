@@ -90,6 +90,8 @@ async function testIncrementalPagesCacheOnlyAfterCompletion() {
   assert.match(h.status.textContent, /3件（100%）/);
   assert.equal(h.context.rendered.length, 2);
   assert.equal(h.context.rendered[1].options.append, true);
+  assert.equal(h.context.rendered[1].options.resultTotal, 3, "result count must not count the final page twice");
+  assert.equal(h.appState.currentSearchResults.length, 3, "search results must match the complete data set");
 }
 
 function testGasPaginationUsesOnlyCardsWhenTerritoriesSheetIsGone() {
