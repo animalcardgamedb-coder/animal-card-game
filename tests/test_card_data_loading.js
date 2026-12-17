@@ -1,4 +1,3 @@
-/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -93,12 +92,13 @@ async function testIncrementalPagesCacheOnlyAfterCompletion() {
   assert.equal(h.context.rendered[1].options.append, true);
 }
 
-function testGasPaginationKeepsLegacyTerritoriesWithoutDuplicates() {
+function testGasPaginationUsesOnlyCardsWhenTerritoriesSheetIsGone() {
   const headers = ["card_id", "card_name", "card_type", "species", "effect_text"];
   const rows = [
     ["ACG-001", "通常", "動物", "", ""],
-    ["TD-001", "新領土", "領土", "基礎", "本文"],
-    ["RYO-001", "旧領土", "領土", "基礎", "本文"]
+    ["TD-066", "平野", "領土", "基礎", "本文"],
+    ["RYO-001", "平野", "領土", "基礎", "本文"],
+    ["RYO-002", "山岳", "領土", "基礎", "本文"]
   ];
   const cardsSheet = {
     getLastRow: () => rows.length + 1,
@@ -113,14 +113,13 @@ function testGasPaginationKeepsLegacyTerritoriesWithoutDuplicates() {
       };
     }
   };
-  const legacy = [
-    { territory_id: "RYO-001", territory_name: "legacy duplicate", territory_type: "領土" },
-    { territory_id: "RYO-002", territory_name: "legacy only", territory_type: "領土" }
-  ];
   const context = {
     Date,
     getDatabaseSpreadsheet: () => ({ getSheetByName: name => name === "Cards" ? cardsSheet : null }),
-    getSheetData: name => name === "Cards" ? rows.map(row => Object.fromEntries(headers.map((key, i) => [key, row[i]]))) : name === "Territories" ? legacy : [],
+    getSheetData: name => {
+      if (name === "Territories") throw new Error("Deleted Territories sheet must not be read");
+      return name === "Cards" ? rows.map(row => Object.fromEntries(headers.map((key, i) => [key, row[i]]))) : [];
+    },
     sheetToObjects(values) {
       const h = values[0];
       return values.slice(1).map(row => Object.fromEntries(h.map((key, i) => [key, row[i]])));
@@ -134,15 +133,15 @@ function testGasPaginationKeepsLegacyTerritoriesWithoutDuplicates() {
   const unified = context.getUnifiedCardLists_();
   assert.equal(first.totalCount, 4);
   assert.equal(first.cards.length, 1);
-  assert.deepEqual(Array.from(first.territories, item => item.territory_id), ["TD-001"]);
+  assert.deepEqual(Array.from(first.territories, item => item.territory_id), ["TD-066"]);
   assert.deepEqual(Array.from(last.territories, item => item.territory_id), ["RYO-001", "RYO-002"]);
   assert.equal(last.complete, true);
-  assert.equal(unified.territories.filter(item => item.territory_id === "RYO-001").length, 1);
+  assert.deepEqual(Array.from(unified.territories, item => item.territory_id), ["TD-066", "RYO-001", "RYO-002"]);
 }
 
 testIncrementalPagesCacheOnlyAfterCompletion()
   .then(() => {
-    testGasPaginationKeepsLegacyTerritoriesWithoutDuplicates();
+    testGasPaginationUsesOnlyCardsWhenTerritoriesSheetIsGone();
     process.stdout.write("Card loading contracts passed.\n");
   })
   .catch(error => { console.error(error); process.exitCode = 1; });
