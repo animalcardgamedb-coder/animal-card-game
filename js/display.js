@@ -1,4 +1,3 @@
-/opt/homebrew/Library/Homebrew/cmd/shellenv.sh: line 18: /bin/ps: Operation not permitted
 /*
   HTMLに埋め込むカードデータを安全にエスケープする。
   カードテキスト中の <ムーブ> などをHTMLタグとして解釈させない。
