@@ -132,8 +132,9 @@ function renderIncomingCardPage_(newItems, isFirstPage) {
   if (activeSearch && typeof window.searchCards === "function") {
     window.searchCards();
   } else {
-    appState.currentSearchResults = [...(appState.currentSearchResults || []), ...newItems];
-    displayCards(newItems, { append: !isFirstPage, resultTotal: appState.currentSearchResults.length });
+    // applyCardData_ has already refreshed currentSearchResults from allData.
+    // Appending this page again inflated the result count (for example 730 → 760).
+    displayCards(newItems, { append: !isFirstPage, resultTotal: appState.allData.length });
   }
   window.animalDeckBuilderSearch?.();
   return performance.now() - start;
