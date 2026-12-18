@@ -553,9 +553,7 @@ function showCardDetail(
 
     if (label) {
       label.textContent =
-        territory
-          ? "領地タイプ："
-          : "カードタイプ：";
+        "タイプ：";
     }
 
   }
