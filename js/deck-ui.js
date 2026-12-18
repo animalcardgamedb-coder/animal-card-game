@@ -363,7 +363,7 @@
     renderPileStrip($("selected-cards-strip"), selectedCards, state.pile);
     const deckOrderButtons = $("deck-order-buttons");
     if (deckOrderButtons) deckOrderButtons.querySelectorAll("button").forEach(button => {
-      button.textContent = button.dataset.sortField === state.lastSortField ? button.dataset.sortLabel || button.textContent : button.dataset.sortField === "id" ? "ID順" : button.dataset.sortField === "name" ? "名前順" : button.dataset.sortField === "type" ? "タイプ順" : button.dataset.sortField === "species" ? "種族順" : button.dataset.sortField === "cost" ? "コスト順" : button.dataset.sortField === "atk" ? "ATK順" : "DEF順";
+      button.textContent = button.dataset.sortField === state.lastSortField ? button.dataset.sortLabel || button.textContent : button.dataset.sortField === "id" ? "ID順" : button.dataset.sortField === "name" ? "名前順" : button.dataset.sortField === "type" ? "タイプ順" : button.dataset.sortField === "species" ? "種属順" : button.dataset.sortField === "cost" ? "コスト順" : button.dataset.sortField === "atk" ? "ATK順" : "DEF順";
     });
     const selectedCount = selectedCards.reduce((a,c)=>a+Number(c.quantity||1),0);
     $("selected-pile-count").textContent=(state.pile==="territory"?"領土デッキ：":state.pile==="reserve"?"予備デッキ：":"基礎デッキ：")+selectedCount+"枚";
@@ -619,7 +619,7 @@
     all.forEach(card=>{const item=byItemId(card.itemId); const type=item?.card_type||item?.territory_type||"その他"; types[type]=(types[type]||0)+1; const cost=Number(item?.cost); if(Number.isFinite(cost)) costs[cost]=(costs[cost]||0)+1;});
     const max=Math.max(1,...Object.values(costs)); const typeHtml=Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([k,v])=>"<li>"+escapeHTML(k)+"："+v+"枚</li>").join("");
     const costHtml=Object.entries(costs).sort((a,b)=>Number(a[0])-Number(b[0])).map(([k,v])=>"<li>"+escapeHTML(k)+"コスト："+v+"枚<div class=\"analysis-bar\"><i style=\"width:"+(v/max*100)+"%\"></i></div></li>").join("");
-    $("deck-analysis-content").innerHTML='<div class="analysis-grid"><div class="analysis-stat"><span>総枚数</span><strong>'+all.length+'枚</strong></div><div class="analysis-stat"><span>種類数</span><strong>'+new Set(all.map(c=>c.itemId)).size+'種類</strong></div></div><h2>カードタイプ</h2><ul class="analysis-list">'+(typeHtml||"<li>データなし</li>")+'</ul><h2>コスト分布</h2><ul class="analysis-list">'+(costHtml||"<li>コスト情報なし</li>")+'</ul>';
+    $("deck-analysis-content").innerHTML='<div class="analysis-grid"><div class="analysis-stat"><span>総枚数</span><strong>'+all.length+'枚</strong></div><div class="analysis-stat"><span>種類数</span><strong>'+new Set(all.map(c=>c.itemId)).size+'種類</strong></div></div><h2>タイプ</h2><ul class="analysis-list">'+(typeHtml||"<li>データなし</li>")+'</ul><h2>コスト分布</h2><ul class="analysis-list">'+(costHtml||"<li>コスト情報なし</li>")+'</ul>';
   }
   function applyGlossaryData(data) {
     if (!data || data.success !== true || !Array.isArray(data.glossary)) throw new Error(data?.error || "用語データの形式が正しくありません。");
@@ -1724,7 +1724,7 @@
         : (state.lastSortField === field && state.lastSortDirection === "asc" ? "desc" : "asc");
       state.lastSortField = field;
       state.lastSortDirection = direction;
-      button.textContent = ({id:"ID",name:"名前",type:"タイプ",species:"種族",cost:"コスト",atk:"ATK",def:"DEF"})[field] + (direction === "asc" ? "↑" : "↓");
+      button.textContent = ({id:"ID",name:"名前",type:"タイプ",species:"種属",cost:"コスト",atk:"ATK",def:"DEF"})[field] + (direction === "asc" ? "↑" : "↓");
       void sortCurrentDeckPile(field + "-" + direction);
     });
     // Keep deck tabs responsive even when the dragged element is a nested child.
