@@ -44,6 +44,13 @@ class SplitDeckStorageContractTests(unittest.TestCase):
             self.assertIn(f"{field}: deleteField()", body)
         self.assertIn("updatedAt: serverTimestamp()", body)
 
+    def test_legacy_arrays_take_precedence_during_migration_transition(self):
+        body = function_body(CLIENT, "async function readDeckWithContent(deckId, snapshot)")
+        self.assertIn("{ id: snapshot.id, ...content, ...metadata }", body)
+        summary = function_body(CLIENT, "function deckSummary(data)")
+        self.assertIn("hasLegacyArrays", summary)
+        self.assertIn("hasLegacyArrays || !Number.isFinite", summary)
+
     def test_rules_protect_split_content_by_parent_ownership_or_public_status(self):
         deck_rule = function_body(RULES, "match /decks/{deckId} {")
         content_rule = function_body(deck_rule, "match /content/{contentId} {")
