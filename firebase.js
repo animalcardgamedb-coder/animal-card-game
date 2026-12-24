@@ -433,7 +433,10 @@ byId("delete-deck-button")?.addEventListener("click", async () => {
   if (!selectedDeckId || !signedInUser) return;
   if (!window.confirm("このデッキを削除します。よろしいですか？")) return;
   try {
-    await deleteDoc(doc(db, "decks", selectedDeckId));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "decks", selectedDeckId));
+    batch.delete(deckContentRef(selectedDeckId));
+    await batch.commit();
     invalidatePublicDeckCache();
     selectedDeckId = "";
     selectedDeck = null;
