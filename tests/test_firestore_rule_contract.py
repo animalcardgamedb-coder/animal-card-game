@@ -11,7 +11,7 @@ UI = (ROOT / "js/deck-ui.js").read_text(encoding="utf-8")
 
 def function_body(source: str, signature: str) -> str:
     start = source.index(signature)
-    opening = source.index("{\\n", start) if signature.startswith("match ") else source.index("{", start)
+    opening = source.index("{\n", start) if signature.startswith("match ") else source.index("{", start)
     depth = 0
     for position in range(opening, len(source)):
         if source[position] == "{":
