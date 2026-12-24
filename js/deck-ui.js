@@ -903,13 +903,15 @@
     const sourceWidth = 768, rasterScale = 4, scale = pageWidth / sourceWidth;
     const totals = sections.map(section => section.cards.reduce((sum, card) => sum + card.quantity, 0));
 
-    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
-      let page = sourcePage;
-      if (pageIndex > 0) {
-        const [copy] = await pdfDoc.copyPages(pdfDoc, [0]);
-        page = pdfDoc.addPage(copy);
-      }
+    const pages = [sourcePage];
+    if (pageCount > 1) {
+      // 複製は原本ページに文字を重ねる前に行い、続きページへ先頭ページの記入内容が混ざらないようにする。
+      const copies = await pdfDoc.copyPages(pdfDoc, Array.from({ length: pageCount - 1 }, () => 0));
+      copies.forEach(copy => pages.push(pdfDoc.addPage(copy)));
+    }
 
+    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+      const page = pages[pageIndex];
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(pageWidth * rasterScale);
       canvas.height = Math.round(pageHeight * rasterScale);
@@ -930,7 +932,6 @@
         ctx.fillText(value, x, y, maxWidth);
       };
       const drawRows = (cards, qtyX, nameX, firstY, step, nameWidth) => {
-        const startIndex = pageIndex * (cards.capacity || 0);
         cards.rows.forEach((card, index) => {
           const y = firstY + index * step;
           drawText(String(card.quantity), qtyX, y, 62, 11, "center");
