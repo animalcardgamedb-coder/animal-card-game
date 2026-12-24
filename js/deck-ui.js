@@ -1680,10 +1680,10 @@
         officialListButton.querySelector(".official-list-button-label").textContent = "準備中…";
         if (officialListStatus) officialListStatus.textContent = "デッキリストを作成しています…";
         // Let the loading indicator paint before opening the browser print dialog.
-        window.setTimeout(() => {
+        window.setTimeout(async () => {
           try {
             if (!state.deck) throw new Error("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
-            if (officialListStatus) officialListStatus.textContent = "印刷画面を開いています…";
+            if (officialListStatus) officialListStatus.textContent = "公式PDFを作成しています…";
             window.addEventListener("afterprint", finishOfficialList, { once: true });
             await printOfficialTournamentDeckList(state.deck);
             window.setTimeout(finishOfficialList, 60000);
