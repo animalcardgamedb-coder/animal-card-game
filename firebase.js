@@ -608,48 +608,47 @@ window.animalDeckApp = {
     selectedDeck = { ...deck };
     return this.current();
   },
-  async listOwned() {
+  async listOwned(reset = true) {
     if (!signedInUser) return [];
-    const snapshot = await getDocs(query(
-      collection(db, "decks"),
-      where("ownerUid", "==", signedInUser.uid)
-    ));
-    return snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-      .sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+    if (reset) { ownedDeckCursor = null; ownedDeckHasMore = true; this._ownedDeckCache = []; }
+    if (!ownedDeckHasMore) return [...(this._ownedDeckCache || [])];
+    let ownedQuery = query(collection(db, "decks"), where("ownerUid", "==", signedInUser.uid), limit(DECK_PAGE_SIZE));
+    if (ownedDeckCursor) ownedQuery = query(collection(db, "decks"), where("ownerUid", "==", signedInUser.uid), startAfter(ownedDeckCursor), limit(DECK_PAGE_SIZE));
+    const snapshot = await getDocs(ownedQuery);
+    if (snapshot.docs.length) ownedDeckCursor = snapshot.docs[snapshot.docs.length - 1];
+    ownedDeckHasMore = snapshot.docs.length === DECK_PAGE_SIZE;
+    const page = snapshot.docs.map(item => deckSummary({ id: item.id, ...item.data() }));
+    this._ownedDeckCache = [...(this._ownedDeckCache || []), ...page];
+    return [...this._ownedDeckCache].sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
   },
+  hasMoreOwned() { return ownedDeckHasMore; },
+  async loadMoreOwned() { return this.listOwned(false); },
   async getPublicById(id) {
     const safeId = String(id || "").trim();
     if (!safeId) return null;
     const snapshot = await getDoc(doc(db, "decks", safeId));
     if (!snapshot.exists() || snapshot.data().isPublic !== true) return null;
-    return { id: snapshot.id, ...snapshot.data() };
+    return readDeckWithContent(safeId, snapshot);
   },
-  async listPublic() {
-    const now = Date.now();
-    if (publicDeckCache && now - publicDeckCacheAt < PUBLIC_DECK_CACHE_TTL_MS) {
-      return publicDeckCache.map(deck => ({ ...deck }));
-    }
-    if (publicDeckPromise) return (await publicDeckPromise).map(deck => ({ ...deck }));
-
+  async listPublic(reset = true) {
+    if (reset) { publicDeckCursor = null; publicDeckHasMore = true; publicDeckCache = []; publicDeckCacheAt = 0; }
+    if (!publicDeckHasMore) return [...(publicDeckCache || [])];
+    let publicQuery = query(collection(db, "decks"), where("isPublic", "==", true), limit(DECK_PAGE_SIZE));
+    if (publicDeckCursor) publicQuery = query(collection(db, "decks"), where("isPublic", "==", true), startAfter(publicDeckCursor), limit(DECK_PAGE_SIZE));
     publicDeckPromise = (async () => {
-      const snapshot = await getDocs(query(
-        collection(db, "decks"),
-        where("isPublic", "==", true),
-        limit(100)
-      ));
-      const decks = snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-      publicDeckCache = decks;
+      const snapshot = await getDocs(publicQuery);
+      if (snapshot.docs.length) publicDeckCursor = snapshot.docs[snapshot.docs.length - 1];
+      publicDeckHasMore = snapshot.docs.length === DECK_PAGE_SIZE;
+      const page = snapshot.docs.map(item => deckSummary({ id: item.id, ...item.data() }));
+      publicDeckCache = [...(publicDeckCache || []), ...page];
       publicDeckCacheAt = Date.now();
-      return decks;
+      return [...publicDeckCache].sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     })();
-
-    try {
-      return (await publicDeckPromise).map(deck => ({ ...deck }));
-    } finally {
-      publicDeckPromise = null;
-    }
+    try { return await publicDeckPromise; }
+    finally { publicDeckPromise = null; }
   },
+  hasMorePublic() { return publicDeckHasMore; },
+  async loadMorePublic() { return this.listPublic(false); },
   async listDeckTags() {
     const now = Date.now();
     if (deckTagCache && now - deckTagCacheAt < DECK_TAG_CACHE_TTL_MS) return [...deckTagCache];
