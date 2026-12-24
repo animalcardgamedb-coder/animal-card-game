@@ -14,13 +14,6 @@ service cloud.firestore {
       return data.keys().hasAll([
           'ownerUid', 'name', 'isPublic', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
-          'ownerUid', 'ownerName', 'name', 'isPublic',
-          'createdAt', 'updatedAt', 'tags', 'description',
-          'contentVersion', 'totalCardCount', 'cardTypeCount', 'coverItemId',
-          // Legacy fields remain accepted during the migration period.
-          'cards', 'territoryCards', 'reserveCards', 'considerationCards'
-        ])
         && data.ownerUid is string
         && (!data.keys().hasAny(['ownerName']) || (data.ownerName is string && data.ownerName.size() <= 50))
         && data.name is string
