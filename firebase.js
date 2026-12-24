@@ -414,14 +414,14 @@ byId("save-deck-settings-button")?.addEventListener("click", async () => {
     return;
   }
   try {
-    await updateDoc(doc(db, "decks", selectedDeckId), {
+    selectedDeck = await writeDeckContent(selectedDeckId, {
+      ...selectedDeck,
       name,
-      isPublic: byId("selected-deck-visibility").value === "public",
-      updatedAt: serverTimestamp()
+      isPublic: byId("selected-deck-visibility").value === "public"
+    }, {
+      name,
+      isPublic: byId("selected-deck-visibility").value === "public"
     });
-    invalidatePublicDeckCache();
-    selectedDeck.name = name;
-    selectedDeck.isPublic = byId("selected-deck-visibility").value === "public";
     await loadOwnedDecks();
     setStatus("deck-status", selectedDeck.isPublic ? "デッキを公開しました。" : "デッキを非公開にしました。");
   } catch (error) {
@@ -506,9 +506,10 @@ async function loadPublicDecks() {
     decks.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     decks.forEach(data => {
       const item = document.createElement("li");
-      const cards = Array.isArray(data.cards) ? data.cards : [];
-      const summary = cards.map(card => `${card.name || "カード"} × ${card.quantity || 1}`).join("、");
-      item.textContent = `${data.name || "名前のないデッキ"}（${data.ownerName || "プレイヤー"}）${summary ? `：${summary}` : "：カードなし"}`;
+      const total = Number.isFinite(Number(data.totalCardCount))
+        ? Number(data.totalCardCount)
+        : (Array.isArray(data.cards) ? data.cards : []).reduce((sum, card) => sum + Math.max(1, Number(card.quantity) || 1), 0);
+      item.textContent = `${data.name || "名前のないデッキ"}（${data.ownerName || "プレイヤー"}）・${total}枚`;
       list.append(item);
     });
     if (snapshot.empty) {
@@ -853,17 +854,18 @@ window.animalDeckApp = {
     const safeName = String(name || "").trim().slice(0, 50);
     if (!safeName) throw new Error("デッキ名を入力してください。");
     const safeDescription = String(description || "").slice(0, 2000);
-    await updateDoc(doc(db, "decks", selectedDeckId), {
+    selectedDeck = await writeDeckContent(selectedDeckId, {
+      ...selectedDeck,
       name: safeName,
       isPublic: Boolean(isPublic),
       tags: normalizeTags(tags),
-      description: safeDescription,
-      ...deckSummaryFields(selectedDeck),
-      contentVersion: 2,
-      updatedAt: serverTimestamp()
+      description: safeDescription
+    }, {
+      name: safeName,
+      isPublic: Boolean(isPublic),
+      tags: normalizeTags(tags),
+      description: safeDescription
     });
-    invalidatePublicDeckCache();
-    selectedDeck = { ...selectedDeck, name: safeName, isPublic: Boolean(isPublic), tags: normalizeTags(tags), description: safeDescription };
     return this.current();
   },
   territoryLimitStatus() {
