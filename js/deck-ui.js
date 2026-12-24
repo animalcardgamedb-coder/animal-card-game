@@ -932,7 +932,7 @@
         ctx.fillText(value, x, y, maxWidth);
       };
       // 公式用紙上部の「デッキ名」欄。下線の左端から少し空けて記入する。
-      drawText(String(deck.name || ""), 58, 140, 350, 13, "left");
+      drawText(String(deck.name || ""), 128, 140, 280, 13, "left");
 
       const drawRows = (cards, qtyX, nameX, firstY, step, nameWidth) => {
         cards.rows.forEach((card, index) => {
