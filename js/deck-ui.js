@@ -50,7 +50,7 @@
   }
   const pileCards = (deck, pile = state.pile) => pile === "territory" ? territoryCards(deck) : pile === "reserve" ? reserveCards(deck) : deckCards(deck);
   const allPileCards = deck => [...deckCards(deck), ...territoryCards(deck)];
-  const count = deck => allPileCards(deck).reduce((sum, card) => sum + Number(card.quantity || 1), 0);
+  const count = deck => Number.isFinite(Number(deck?.totalCardCount)) ? Number(deck.totalCardCount) : allPileCards(deck).reduce((sum, card) => sum + Number(card.quantity || 1), 0);
   function territoryLimitStatus(deck) {
     const cards = territoryCards(deck);
     const total = cards.reduce((sum, card) => sum + Math.max(1, Number(card.quantity) || 1), 0);
@@ -176,8 +176,7 @@
     screenRestoreAttempted = true;
     try {
       if (saved.publicView) {
-        const decks = await app().listPublic();
-        const deck = decks.find(item => String(item.id) === String(saved.deckId));
+        const deck = await app().getPublicById(saved.deckId);
         if (!deck) throw new Error("保存していた公開デッキが見つかりません。");
         state.deck = app().viewPublic(deck);
         state.publicView = true;
@@ -244,9 +243,10 @@
     }
     setStatus("デッキを読み込んでいます…");
     try {
-      state.decks = state.tab === "mine" ? await app().listOwned() : await app().listPublic();
+      state.decks = state.tab === "mine" ? await app().listOwned(true) : await app().listPublic(true);
       renderDeckTiles(state.decks);
-      setStatus(state.decks.length ? `${state.decks.length}件のデッキ` : (state.tab === "mine" ? "デッキはまだありません。「新しいデッキ」から作成できます。" : "公開デッキはまだありません。"));
+      const more = state.tab === "mine" ? app().hasMoreOwned() : app().hasMorePublic();
+      setStatus(state.decks.length ? `${state.decks.length}件を表示中${more ? "（さらに読み込めます）" : ""}` : (state.tab === "mine" ? "デッキはまだありません。「新しいデッキ」から作成できます。" : "公開デッキはまだありません。"));
     } catch (error) { setStatus(error.message || "デッキを読み込めませんでした。ログイン状態や通信を確認してください。"); }
   }
   function readPublicDeckTagFilters() {
@@ -295,14 +295,36 @@
     if (!filtered.length) { list.innerHTML = `<div class="empty-state">${queryText || selectedTags.length ? "条件に合うデッキはありません。" : (state.tab === "mine" ? "ここに作成したデッキが表示されます。" : "公開されているデッキがここに表示されます。")}</div>`; return; }
     filtered.forEach(deck => {
       const tile = document.createElement("button"); tile.type = "button"; tile.className = "deck-tile";
-      const first = allPileCards(deck).map(card => byItemId(card.itemId)?.image_url).find(Boolean);
-      tile.innerHTML = `<div class="deck-cover" ${first ? `style="background:linear-gradient(#0003,#0007),url('${escapeHTML(first)}') center/cover"` : ""}>${first ? "" : "DECK"}</div><div class="deck-tile-top"><h2>${escapeHTML(deck.name || "名前のないデッキ")}</h2><span class="visibility-badge ${deck.isPublic ? "public" : ""}">${deck.isPublic ? "公開" : "非公開"}</span></div><p>${count(deck)}枚 · ${allPileCards(deck).length}種類${deck.tags?.length ? ` · ${deck.tags.map(escapeHTML).join(" / ")}` : ""}</p>`;
+      const first = (deck.coverItemId ? byItemId(deck.coverItemId)?.image_url : null) || allPileCards(deck).map(card => byItemId(card.itemId)?.image_url).find(Boolean);
+      const typeCount = Number.isFinite(Number(deck.cardTypeCount)) ? Number(deck.cardTypeCount) : allPileCards(deck).length;
+      tile.innerHTML = `<div class="deck-cover" ${first ? `style="background:linear-gradient(#0003,#0007),url('${escapeHTML(first)}') center/cover"` : ""}>${first ? "" : "DECK"}</div><div class="deck-tile-top"><h2>${escapeHTML(deck.name || "名前のないデッキ")}</h2><span class="visibility-badge ${deck.isPublic ? "public" : ""}">${deck.isPublic ? "公開" : "非公開"}</span></div><p>${count(deck)}枚 · ${typeCount}種類${deck.tags?.length ? ` · ${deck.tags.map(escapeHTML).join(" / ")}` : ""}</p>`;
       tile.addEventListener("click", () => openDeck(deck)); list.append(tile);
     });
+    const hasMore = state.tab === "mine" ? app()?.hasMoreOwned?.() : app()?.hasMorePublic?.();
+    if (hasMore) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "outline-button deck-load-more";
+      more.textContent = "さらに50件読み込む";
+      more.addEventListener("click", async () => {
+        more.disabled = true;
+        more.textContent = "読み込み中…";
+        try {
+          state.decks = state.tab === "mine" ? await app().loadMoreOwned() : await app().loadMorePublic();
+          renderDeckTiles(state.decks);
+          setStatus(`${state.decks.length}件を表示中${(state.tab === "mine" ? app().hasMoreOwned() : app().hasMorePublic()) ? "（さらに読み込めます）" : ""}`);
+        } catch (error) {
+          more.disabled = false;
+          more.textContent = "再試行";
+          setStatus(error.message || "追加読み込みに失敗しました。");
+        }
+      });
+      list.append(more);
+    }
   }
   async function openDeck(deck) {
     try {
-      state.deck = state.tab === "mine" ? await app().select(deck.id) : app().viewPublic(deck);
+      state.deck = state.tab === "mine" ? await app().select(deck.id) : app().viewPublic(await app().getPublicById(deck.id));
       state.publicView = state.tab !== "mine";
       setScreen(state.publicView ? "preview" : "builder");
     }
