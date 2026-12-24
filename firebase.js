@@ -179,8 +179,14 @@ function deckSummary(data) {
   const main = Array.isArray(data.cards) ? data.cards : [];
   const territory = Array.isArray(data.territoryCards) ? data.territoryCards : [];
   const visible = [...main, ...territory];
+  const hasLegacyArrays = ["cards", "territoryCards", "reserveCards", "considerationCards"].some(field => Array.isArray(data[field]));
   const total = cards => cards.reduce((sum, card) => sum + Math.max(1, Number(card?.quantity) || 1), 0);
-  return { ...data, totalCardCount: Number.isFinite(Number(data.totalCardCount)) ? Number(data.totalCardCount) : total(main) + total(territory), cardTypeCount: Number.isFinite(Number(data.cardTypeCount)) ? Number(data.cardTypeCount) : visible.length, coverItemId: typeof data.coverItemId === "string" ? data.coverItemId : String(visible.find(card => card?.itemId)?.itemId || "") };
+  return {
+    ...data,
+    totalCardCount: hasLegacyArrays || !Number.isFinite(Number(data.totalCardCount)) ? total(main) + total(territory) : Number(data.totalCardCount),
+    cardTypeCount: hasLegacyArrays || !Number.isFinite(Number(data.cardTypeCount)) ? visible.length : Number(data.cardTypeCount),
+    coverItemId: hasLegacyArrays || typeof data.coverItemId !== "string" ? String(visible.find(card => card?.itemId)?.itemId || "") : data.coverItemId
+  };
 }
 function deckSummaryFields(deck) {
   const content = deckContentFrom(deck);
@@ -192,8 +198,10 @@ async function readDeckWithContent(deckId, snapshot) {
   if (!snapshot?.exists()) return null;
   const metadata = snapshot.data();
   const contentSnapshot = await getDoc(deckContentRef(deckId));
-  const content = contentSnapshot.exists() ? contentSnapshot.data() : metadata;
-  return deckSummary({ id: snapshot.id, ...metadata, ...content });
+  const content = contentSnapshot.exists() ? contentSnapshot.data() : {};
+  // Prefer legacy arrays still present on the parent document. An older open
+  // client may have saved one pile before it refreshed to the split format.
+  return deckSummary({ id: snapshot.id, ...content, ...metadata });
 }
 async function writeDeckContent(deckId, nextDeck, metadataChanges = {}) {
   const content = deckContentFrom(nextDeck);
