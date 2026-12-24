@@ -859,32 +859,34 @@
       { title: "予備デッキ（0枚 か 15枚丁度）", cards: buildOfficialDeckListRows(reserveCards(deck)) }
     ];
     const totals = sections.map(section => section.cards.reduce((sum, card) => sum + card.quantity, 0));
-    const total = totals.reduce((sum, value) => sum + value, 0);
     const root = $("official-tournament-deck-list");
-    const rows = section => section.cards.length
-      ? section.cards.map(card => '<tr><td class="official-qty">' + card.quantity + '</td><td>' + escapeHTML(card.name) + '</td></tr>').join("")
-      : '<tr><td class="official-qty">—</td><td></td></tr>';
+    const table = (section, className) => `
+      <section class="${className}">
+        <h2>${section.title}</h2>
+        <table class="official-section-table"><thead><tr><th>枚数</th><th>カード名</th></tr></thead>
+        <tbody>${section.cards.map(card => '<tr><td>' + card.quantity + '</td><td>' + escapeHTML(card.name) + '</td></tr>').join("")}</tbody></table>
+      </section>`;
     root.innerHTML = `
       <header class="official-sheet-header">
-        <h1>デッキリスト記入用紙</h1>
-        <div class="official-event-fields">
-          <div>開催日：<span></span></div><div>開催地：<span></span></div>
-          <div class="official-wide">イベント名：<span></span></div>
-          <div>デッキ名：<strong>${escapeHTML(deck.name || "デッキ")}</strong></div><div>氏名：<span></span></div>
+        <div class="official-sheet-title">デッキリスト記入用紙</div>
+        <div class="official-field official-date">開催日</div>
+        <div class="official-field official-location">開催地</div>
+        <div class="official-field official-event">イベント名</div>
+        <div class="official-field official-deck-name">デッキ名　<b>${escapeHTML(deck.name || "デッキ")}</b></div>
+        <div class="official-field official-player">氏名</div>
+        <div class="official-totals">
+          <div>デッキ総枚数<b>${totals[0]}</b></div>
+          <div>領土デッキ総枚数<b>${totals[1]}</b></div>
+          <div>予備デッキ総枚数<b>${totals[2]}</b></div>
         </div>
-        <div class="official-total-fields">
-          <div>デッキ総枚数 <b>${totals[0]}</b></div>
-          <div>領土デッキ総枚数 <b>${totals[1]}</b></div>
-          <div>予備デッキ総枚数 <b>${totals[2]}</b></div>
-        </div>
-        <p class="official-sheet-note">※カード名は日本語でお書きください。</p>
+        <div class="official-note">※カード名は日本語でお書きください。</div>
       </header>
       <div class="official-deck-columns">
-        ${sections.map((section, index) => `
-          <section class="official-deck-section official-deck-section-${index}">
-            <h2>${section.title}</h2>
-            <table><thead><tr><th>枚数</th><th>カード名</th></tr></thead><tbody>${rows(section)}</tbody></table>
-          </section>`).join("")}
+        ${table(sections[0], "official-left-section")}
+        <div class="official-right-column">
+          ${table(sections[1], "official-right-section")}
+          ${table(sections[2], "official-reserve-section")}
+        </div>
       </div>
       <footer class="official-judge-fields">
         <div><strong>スタッフ使用欄</strong><span>ラウンド数：</span><span>ステータス：</span><span>ジャッジ名：</span></div>
