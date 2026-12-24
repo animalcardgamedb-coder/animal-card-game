@@ -858,71 +858,118 @@
       { key: "territory", cards: buildOfficialDeckListRows(territoryCards(deck)), capacity: 10 },
       { key: "reserve", cards: buildOfficialDeckListRows(reserveCards(deck)), capacity: 15 }
     ];
-    const overflow = sections.filter(section => section.cards.length > section.capacity);
-    if (overflow.length) {
-      const labels = { main: "基礎デッキ", territory: "領土デッキ", reserve: "予備デッキ" };
-      const details = overflow.map(section => labels[section.key] + "：記入欄" + section.capacity + "行に対して" + section.cards.length + "種類").join("\\n");
-      throw new Error("公式用紙の記入欄に収まりません。カード名・枚数は変更せず、出力を中止しました。\\n" + details);
-    }
+    const pageCount = Math.max(1, ...sections.map(section => Math.ceil(section.cards.length / section.capacity)));
+
     const loadPdfLib = () => new Promise((resolve, reject) => {
       if (window.PDFLib) return resolve(window.PDFLib);
       const script = document.createElement("script");
       script.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
-      script.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error("PDF生成ライブラリを読み込めませんでした。"));
-      script.onerror = () => reject(new Error("PDF生成ライブラリの読み込みに失敗しました。"));
+      script.onload = () => window.PDFLib
+        ? resolve(window.PDFLib)
+        : reject(new Error("PDF生成ライブラリは読み込まれましたが、利用できません。"));
+      script.onerror = () => reject(new Error("PDF生成ライブラリ（pdf-lib）の読み込みに失敗しました。通信環境やコンテンツブロッカーをご確認ください。"));
       document.head.append(script);
     });
-    const pdfUrl = "https://acgtcg.com/pdf/ACG_Deck_List_Sheet_ver2.pdf";
-    const [PDFLib, response] = await Promise.all([loadPdfLib(), fetch(pdfUrl, { mode: "cors", cache: "no-store" })]);
-    if (!response.ok) throw new Error("公式デッキリストPDFを取得できませんでした（HTTP " + response.status + "）。");
-    const pdfDoc = await PDFLib.PDFDocument.load(await response.arrayBuffer());
-    const page = pdfDoc.getPages()[0];
-    if (!page) throw new Error("公式PDFのページを読み取れませんでした。");
 
-    // 公式PDFを背景として保持し、透明な文字レイヤーだけを重ねる。
-    const sourceWidth = 768, rasterScale = 4, scale = page.getWidth() / sourceWidth;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(page.getWidth() * rasterScale);
-    canvas.height = Math.round(page.getHeight() * rasterScale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("PDF文字配置用のキャンバスを作成できませんでした。");
-    ctx.scale(rasterScale * scale, rasterScale * scale);
-    ctx.fillStyle = "#111";
-    ctx.textBaseline = "alphabetic";
-    const drawText = (value, x, y, maxWidth, fontSize, align) => {
-      let size = fontSize;
-      ctx.textAlign = align || "left";
-      ctx.font = size + 'px "Noto Sans JP", "Yu Gothic", sans-serif';
-      while (ctx.measureText(value).width > maxWidth && size > 7) {
-        size -= 0.5;
-        ctx.font = size + 'px "Noto Sans JP", "Yu Gothic", sans-serif';
-      }
-      ctx.fillText(value, x, y, maxWidth);
-    };
-    const drawRows = (cards, qtyX, nameX, firstY, step, nameWidth) => cards.forEach((card, index) => {
-      const y = firstY + index * step;
-      drawText(String(card.quantity), qtyX, y, 62, 11, "center");
-      drawText(card.name, nameX, y, nameWidth, 10, "left");
-    });
-    drawRows(sections[0].cards, 57, 127, 279, 25.25, 215);
-    drawRows(sections[1].cards, 464, 540, 279, 25.25, 210);
-    drawRows(sections[2].cards, 464, 540, 591, 24.75, 210);
+    let PDFLib;
+    try {
+      PDFLib = await loadPdfLib();
+    } catch (error) {
+      throw new Error("PDF生成ライブラリの準備に失敗しました。 " + (error?.message || String(error)));
+    }
+
+    let response;
+    try {
+      response = await fetch("./ACG_Deck_List_Sheet_ver2.pdf", { cache: "no-store" });
+    } catch (error) {
+      throw new Error("サイト内の公式PDFを取得できませんでした。ページを再読み込みしてお試しください。 " + (error?.message || String(error)));
+    }
+    if (!response.ok) {
+      throw new Error("サイト内の公式PDFを取得できませんでした（HTTP " + response.status + "）。");
+    }
+
+    let pdfDoc;
+    try {
+      pdfDoc = await PDFLib.PDFDocument.load(await response.arrayBuffer());
+    } catch (error) {
+      throw new Error("サイト内の公式PDFを開けませんでした。原本ファイルが正しいか確認してください。 " + (error?.message || String(error)));
+    }
+    const sourcePage = pdfDoc.getPages()[0];
+    if (!sourcePage) throw new Error("公式PDFのページを読み取れませんでした。");
+
+    // 公式原本のページを必要枚数だけ複製し、各ページに透明な記入レイヤーを重ねる。
+    const pageWidth = sourcePage.getWidth();
+    const pageHeight = sourcePage.getHeight();
+    const sourceWidth = 768, rasterScale = 4, scale = pageWidth / sourceWidth;
     const totals = sections.map(section => section.cards.reduce((sum, card) => sum + card.quantity, 0));
-    drawText(String(totals[0]), 383, 192, 76, 24, "center");
-    drawText(String(totals[1]), 547, 192, 76, 24, "center");
-    drawText(String(totals[2]), 711, 192, 76, 24, "center");
-    const overlayBytes = await new Promise((resolve, reject) => {
-      canvas.toBlob(blob => blob ? blob.arrayBuffer().then(resolve, reject) : reject(new Error("PDF文字画像を作成できませんでした。")), "image/png");
-    });
-    const overlay = await pdfDoc.embedPng(overlayBytes);
-    page.drawImage(overlay, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+
+    const pages = [sourcePage];
+    if (pageCount > 1) {
+      // 複製は原本ページに文字を重ねる前に行い、続きページへ先頭ページの記入内容が混ざらないようにする。
+      const copies = await pdfDoc.copyPages(pdfDoc, Array.from({ length: pageCount - 1 }, () => 0));
+      copies.forEach(copy => pages.push(pdfDoc.addPage(copy)));
+    }
+
+    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+      const page = pages[pageIndex];
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(pageWidth * rasterScale);
+      canvas.height = Math.round(pageHeight * rasterScale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("PDF文字配置用のキャンバスを作成できませんでした。");
+      ctx.scale(rasterScale * scale, rasterScale * scale);
+      ctx.fillStyle = "#111";
+      ctx.textBaseline = "alphabetic";
+
+      const drawText = (value, x, y, maxWidth, fontSize, align) => {
+        let size = fontSize;
+        ctx.textAlign = align || "left";
+        ctx.font = size + 'px "Noto Sans JP", "Yu Gothic", sans-serif';
+        while (ctx.measureText(value).width > maxWidth && size > 7) {
+          size -= 0.5;
+          ctx.font = size + 'px "Noto Sans JP", "Yu Gothic", sans-serif';
+        }
+        ctx.fillText(value, x, y, maxWidth);
+      };
+      const drawRows = (cards, qtyX, nameX, firstY, step, nameWidth) => {
+        cards.rows.forEach((card, index) => {
+          const y = firstY + index * step;
+          drawText(String(card.quantity), qtyX, y, 62, 11, "center");
+          drawText(card.name, nameX, y, nameWidth, 10, "left");
+        });
+      };
+      const mainRows = sections[0].cards.slice(pageIndex * sections[0].capacity, (pageIndex + 1) * sections[0].capacity);
+      const territoryRows = sections[1].cards.slice(pageIndex * sections[1].capacity, (pageIndex + 1) * sections[1].capacity);
+      const reserveRows = sections[2].cards.slice(pageIndex * sections[2].capacity, (pageIndex + 1) * sections[2].capacity);
+      drawRows({ rows: mainRows }, 57, 127, 279, 25.25, 215);
+      drawRows({ rows: territoryRows }, 464, 540, 279, 25.25, 210);
+      drawRows({ rows: reserveRows }, 464, 540, 591, 24.75, 210);
+
+      // 合計枚数は先頭ページだけに記載する。
+      if (pageIndex === 0) {
+        drawText(String(totals[0]), 383, 192, 76, 24, "center");
+        drawText(String(totals[1]), 547, 192, 76, 24, "center");
+        drawText(String(totals[2]), 711, 192, 76, 24, "center");
+      }
+
+      const overlayBytes = await new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob
+          ? blob.arrayBuffer().then(resolve, reject)
+          : reject(new Error("PDF文字画像を作成できませんでした。")), "image/png");
+      });
+      const overlay = await pdfDoc.embedPng(overlayBytes);
+      page.drawImage(overlay, { x: 0, y: 0, width: pageWidth, height: pageHeight });
+    }
+
     const output = await pdfDoc.save();
     const blob = new Blob([output], { type: "application/pdf" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = "ACG_公式デッキリスト.pdf";
-    document.body.append(link); link.click(); link.remove();
+    document.body.append(link);
+    link.click();
+    link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
