@@ -9,16 +9,13 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
 import {
-  addDoc,
   collection,
-  deleteDoc,
   deleteField,
   doc,
   getDoc,
   getDocs,
   getFirestore,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   startAfter,
