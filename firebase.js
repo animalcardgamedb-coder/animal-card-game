@@ -390,8 +390,9 @@ async function loadSelectedDeck(deckId) {
     if (!snapshot.exists() || snapshot.data().ownerUid !== signedInUser.uid) {
       throw new Error("permission-denied");
     }
+    const loadedDeck = await readDeckWithContent(snapshot.id, snapshot);
     selectedDeckId = snapshot.id;
-    selectedDeck = await readDeckWithContent(snapshot.id, snapshot);
+    selectedDeck = loadedDeck;
     byId("selected-deck-name").value = selectedDeck.name || "";
     byId("selected-deck-visibility").value = selectedDeck.isPublic ? "public" : "private";
     byId("selected-deck-editor").hidden = false;
