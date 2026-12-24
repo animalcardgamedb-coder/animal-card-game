@@ -835,6 +835,68 @@
     else if (page === "glossary") setScreen("glossary", false);
     else if (page === "search") setScreen("search", false);
   }
+
+  function buildOfficialDeckListRows(cards) {
+    const grouped = new Map();
+    (cards || []).forEach(card => {
+      const item = byItemId(card.itemId);
+      const name = String(card.name || (item ? cardName(item) : "") || "").trim();
+      if (!name) return;
+      const key = String(card.itemId || name);
+      const quantity = Math.max(1, Number(card.quantity) || 1);
+      const current = grouped.get(key);
+      if (current) current.quantity += quantity;
+      else grouped.set(key, { name, quantity });
+    });
+    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  }
+
+  function printOfficialTournamentDeckList(deck) {
+    if (!deck) return;
+    const sections = [
+      { title: "デッキ（40枚以上）", cards: buildOfficialDeckListRows(deckCards(deck)) },
+      { title: "領土デッキ（10枚丁度）", cards: buildOfficialDeckListRows(territoryCards(deck)) },
+      { title: "予備デッキ（0枚 か 15枚丁度）", cards: buildOfficialDeckListRows(reserveCards(deck)) }
+    ];
+    const totals = sections.map(section => section.cards.reduce((sum, card) => sum + card.quantity, 0));
+    const total = totals.reduce((sum, value) => sum + value, 0);
+    const root = $("official-tournament-deck-list");
+    const rows = section => section.cards.length
+      ? section.cards.map(card => '<tr><td class="official-qty">' + card.quantity + '</td><td>' + escapeHTML(card.name) + '</td></tr>').join("")
+      : '<tr><td class="official-qty">—</td><td></td></tr>';
+    root.innerHTML = `
+      <header class="official-sheet-header">
+        <h1>デッキリスト記入用紙</h1>
+        <div class="official-event-fields">
+          <div>開催日：<span></span></div><div>開催地：<span></span></div>
+          <div class="official-wide">イベント名：<span></span></div>
+          <div>デッキ名：<strong>${escapeHTML(deck.name || "デッキ")}</strong></div><div>氏名：<span></span></div>
+        </div>
+        <div class="official-total-fields">
+          <div>デッキ総枚数 <b>${totals[0]}</b></div>
+          <div>領土デッキ総枚数 <b>${totals[1]}</b></div>
+          <div>予備デッキ総枚数 <b>${totals[2]}</b></div>
+        </div>
+        <p class="official-sheet-note">※カード名は日本語でお書きください。</p>
+      </header>
+      <div class="official-deck-columns">
+        ${sections.map((section, index) => `
+          <section class="official-deck-section official-deck-section-${index}">
+            <h2>${section.title}</h2>
+            <table><thead><tr><th>枚数</th><th>カード名</th></tr></thead><tbody>${rows(section)}</tbody></table>
+          </section>`).join("")}
+      </div>
+      <footer class="official-judge-fields">
+        <div><strong>スタッフ使用欄</strong><span>ラウンド数：</span><span>ステータス：</span><span>ジャッジ名：</span></div>
+        <div><strong>デッキチェック</strong><span>ラウンド数：</span><span>ステータス：</span><span>ジャッジ名：</span></div>
+      </footer>`;
+    document.body.classList.add("printing-official-deck-list");
+    const clear = () => document.body.classList.remove("printing-official-deck-list");
+    window.addEventListener("afterprint", clear, { once: true });
+    window.setTimeout(clear, 60000);
+    window.print();
+  }
+
   function renderPreview() {
     const deck = state.deck;
     if (!deck) return;
@@ -1859,6 +1921,7 @@
          button.disabled = false;
        }
      });
+    $("official-deck-list-button").addEventListener("click", () => printOfficialTournamentDeckList(state.deck));
     $("print-deck-button").addEventListener("click", () => {
       document.body.classList.add("printing-deck-summary");
       const clearPrintMode = () => document.body.classList.remove("printing-deck-summary");
