@@ -851,62 +851,79 @@
     return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "ja"));
   }
 
-  function printOfficialTournamentDeckList(deck) {
-    if (!deck) return;
+  async function printOfficialTournamentDeckList(deck) {
+    if (!deck) throw new Error("デッキ情報がありません。");
     const sections = [
-      { title: "デッキ（40枚以上）", cards: buildOfficialDeckListRows(deckCards(deck)) },
-      { title: "領土デッキ（10枚丁度）", cards: buildOfficialDeckListRows(territoryCards(deck)) },
-      { title: "予備デッキ（0枚 か 15枚丁度）", cards: buildOfficialDeckListRows(reserveCards(deck)) }
+      { key: "main", cards: buildOfficialDeckListRows(deckCards(deck)), capacity: 27 },
+      { key: "territory", cards: buildOfficialDeckListRows(territoryCards(deck)), capacity: 10 },
+      { key: "reserve", cards: buildOfficialDeckListRows(reserveCards(deck)), capacity: 15 }
     ];
+    const overflow = sections.filter(section => section.cards.length > section.capacity);
+    if (overflow.length) {
+      const labels = { main: "基礎デッキ", territory: "領土デッキ", reserve: "予備デッキ" };
+      const details = overflow.map(section => labels[section.key] + "：記入欄" + section.capacity + "行に対して" + section.cards.length + "種類").join("\\n");
+      throw new Error("公式用紙の記入欄に収まりません。カード名・枚数は変更せず、出力を中止しました。\\n" + details);
+    }
+    const loadPdfLib = () => new Promise((resolve, reject) => {
+      if (window.PDFLib) return resolve(window.PDFLib);
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+      script.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error("PDF生成ライブラリを読み込めませんでした。"));
+      script.onerror = () => reject(new Error("PDF生成ライブラリの読み込みに失敗しました。"));
+      document.head.append(script);
+    });
+    const pdfUrl = "https://acgtcg.com/pdf/ACG_Deck_List_Sheet_ver2.pdf";
+    const [PDFLib, response] = await Promise.all([loadPdfLib(), fetch(pdfUrl, { mode: "cors", cache: "no-store" })]);
+    if (!response.ok) throw new Error("公式デッキリストPDFを取得できませんでした（HTTP " + response.status + "）。");
+    const pdfDoc = await PDFLib.PDFDocument.load(await response.arrayBuffer());
+    const page = pdfDoc.getPages()[0];
+    if (!page) throw new Error("公式PDFのページを読み取れませんでした。");
+
+    // 公式PDFを背景として保持し、透明な文字レイヤーだけを重ねる。
+    const sourceWidth = 768, rasterScale = 4, scale = page.getWidth() / sourceWidth;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(page.getWidth() * rasterScale);
+    canvas.height = Math.round(page.getHeight() * rasterScale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("PDF文字配置用のキャンバスを作成できませんでした。");
+    ctx.scale(rasterScale * scale, rasterScale * scale);
+    ctx.fillStyle = "#111";
+    ctx.textBaseline = "alphabetic";
+    const drawText = (value, x, y, maxWidth, fontSize, align) => {
+      let size = fontSize;
+      ctx.textAlign = align || "left";
+      ctx.font = size + 'px "Noto Sans JP", "Yu Gothic", sans-serif';
+      while (ctx.measureText(value).width > maxWidth && size > 7) {
+        size -= 0.5;
+        ctx.font = size + 'px "Noto Sans JP", "Yu Gothic", sans-serif';
+      }
+      ctx.fillText(value, x, y, maxWidth);
+    };
+    const drawRows = (cards, qtyX, nameX, firstY, step, nameWidth) => cards.forEach((card, index) => {
+      const y = firstY + index * step;
+      drawText(String(card.quantity), qtyX, y, 62, 11, "center");
+      drawText(card.name, nameX, y, nameWidth, 10, "left");
+    });
+    drawRows(sections[0].cards, 57, 127, 279, 25.25, 215);
+    drawRows(sections[1].cards, 464, 540, 279, 25.25, 210);
+    drawRows(sections[2].cards, 464, 540, 591, 24.75, 210);
     const totals = sections.map(section => section.cards.reduce((sum, card) => sum + card.quantity, 0));
-    const mainFirstPage = { ...sections[0], cards: sections[0].cards.slice(0, 27) };
-    const mainOverflow = sections[0].cards.slice(27);
-    const root = $("official-tournament-deck-list");
-    const table = (section, className) => `
-      <section class="${className}">
-        <h2>${section.title}</h2>
-        <table class="official-section-table"><thead><tr><th>枚数</th><th>カード名</th></tr></thead>
-        <tbody>${section.cards.length ? section.cards.map(card => '<tr><td>' + card.quantity + '</td><td>' + escapeHTML(card.name) + '</td></tr>').join("") : '<tr><td></td><td></td></tr>'}</tbody></table>
-      </section>`;
-    root.innerHTML = `
-      <article class="official-sheet-page official-sheet-first-page">
-        <header class="official-sheet-header">
-          <div class="official-sheet-title">デッキリスト記入用紙</div>
-          <div class="official-field official-date">開催日</div>
-          <div class="official-field official-location">開催地</div>
-          <div class="official-field official-event">イベント名</div>
-          <div class="official-field official-deck-name">デッキ名　<b>${escapeHTML(deck.name || "デッキ")}</b></div>
-          <div class="official-field official-player">氏名</div>
-          <div class="official-totals">
-            <div>デッキ総枚数<b>${totals[0]}</b></div>
-            <div>領土デッキ総枚数<b>${totals[1]}</b></div>
-            <div>予備デッキ総枚数<b>${totals[2]}</b></div>
-          </div>
-          <div class="official-note">※カード名は日本語でお書きください。</div>
-        </header>
-        <div class="official-deck-columns">
-          ${table(mainFirstPage, "official-left-section")}
-          <div class="official-right-column">
-            ${table(sections[1], "official-right-section")}
-            ${table(sections[2], "official-reserve-section")}
-          </div>
-        </div>
-        <footer class="official-judge-fields">
-          <div><strong>スタッフ使用欄</strong><span>ラウンド数：</span><span>ステータス：</span><span>ジャッジ名：</span></div>
-          <div><strong>デッキチェック</strong><span>ラウンド数：</span><span>ステータス：</span><span>ジャッジ名：</span></div>
-        </footer>
-      </article>
-      ${mainOverflow.length ? `
-        <article class="official-sheet-page official-sheet-continuation">
-          <h1>デッキリスト 続き</h1>
-          <p>デッキ名：${escapeHTML(deck.name || "デッキ")}</p>
-          ${table({ title: "デッキ（続き）", cards: mainOverflow }, "official-continuation-section")}
-        </article>` : ""}`;
-    document.body.classList.add("printing-official-deck-list");
-    const clear = () => document.body.classList.remove("printing-official-deck-list");
-    window.addEventListener("afterprint", clear, { once: true });
-    window.setTimeout(clear, 60000);
-    window.print();
+    drawText(String(totals[0]), 383, 192, 76, 24, "center");
+    drawText(String(totals[1]), 547, 192, 76, 24, "center");
+    drawText(String(totals[2]), 711, 192, 76, 24, "center");
+    const overlayBytes = await new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? blob.arrayBuffer().then(resolve, reject) : reject(new Error("PDF文字画像を作成できませんでした。")), "image/png");
+    });
+    const overlay = await pdfDoc.embedPng(overlayBytes);
+    page.drawImage(overlay, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+    const output = await pdfDoc.save();
+    const blob = new Blob([output], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ACG_公式デッキリスト.pdf";
+    document.body.append(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   function renderPreview() {
@@ -1663,12 +1680,12 @@
         officialListButton.querySelector(".official-list-button-label").textContent = "準備中…";
         if (officialListStatus) officialListStatus.textContent = "デッキリストを作成しています…";
         // Let the loading indicator paint before opening the browser print dialog.
-        window.setTimeout(() => {
+        window.setTimeout(async () => {
           try {
             if (!state.deck) throw new Error("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
-            if (officialListStatus) officialListStatus.textContent = "印刷画面を開いています…";
+            if (officialListStatus) officialListStatus.textContent = "公式PDFを作成しています…";
             window.addEventListener("afterprint", finishOfficialList, { once: true });
-            printOfficialTournamentDeckList(state.deck);
+            await printOfficialTournamentDeckList(state.deck);
             window.setTimeout(finishOfficialList, 60000);
           } catch (error) {
             console.error("[大会用デッキリスト]", error);
