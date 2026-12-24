@@ -13,7 +13,7 @@
  * from the parent document in the same batch. It never deletes a deck.
  */
 import { applicationDefault, initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
 
 const PROJECT_ID = "animal-card-game-ee36b";
 const APPLY = process.argv.includes("--apply");
@@ -44,7 +44,7 @@ let migrated = 0;
 let skipped = 0;
 
 while (true) {
-  let query = db.collection("decks").orderBy("__name__").limit(PAGE_SIZE);
+  let query = db.collection("decks").orderBy(FieldPath.documentId()).limit(PAGE_SIZE);
   if (cursor) query = query.startAfter(cursor);
   const page = await query.get();
   if (page.empty) break;
