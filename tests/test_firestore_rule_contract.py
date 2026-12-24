@@ -11,7 +11,13 @@ UI = (ROOT / "js/deck-ui.js").read_text(encoding="utf-8")
 
 def function_body(source: str, signature: str) -> str:
     start = source.index(signature)
-    opening = source.index("{\n", start) if signature.startswith("match ") else source.index("{", start)
+    if signature.startswith("match "):
+        opening = source.index("{\n", start)
+    else:
+        match = re.search(r"\)\s*\{", source[start:])
+        if not match:
+            raise AssertionError(f"Could not locate function body: {signature}")
+        opening = start + match.end() - 1
     depth = 0
     for position in range(opening, len(source)):
         if source[position] == "{":
