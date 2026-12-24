@@ -12,7 +12,7 @@ service cloud.firestore {
 
     function validDeckMetadata(data) {
       return data.keys().hasAll([
-          'ownerUid', 'ownerName', 'name', 'isPublic', 'createdAt', 'updatedAt'
+          'ownerUid', 'name', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'ownerUid', 'ownerName', 'name', 'isPublic',
@@ -22,8 +22,7 @@ service cloud.firestore {
           'cards', 'territoryCards', 'reserveCards', 'considerationCards'
         ])
         && data.ownerUid is string
-        && data.ownerName is string
-        && data.ownerName.size() <= 50
+        && (!data.keys().hasAny(['ownerName']) || (data.ownerName is string && data.ownerName.size() <= 50))
         && data.name is string
         && data.name.size() > 0
         && data.name.size() <= 50
@@ -51,6 +50,15 @@ service cloud.firestore {
         && data.considerationCards is list && data.considerationCards.size() <= 200;
     }
 
+    function validNewDeck(data) {
+      return data.keys().hasOnly([
+        'ownerUid', 'ownerName', 'name', 'isPublic', 'createdAt', 'updatedAt',
+        'tags', 'description', 'contentVersion', 'totalCardCount', 'cardTypeCount',
+        'coverItemId', 'cards', 'territoryCards', 'reserveCards', 'considerationCards'
+      ]) && data.keys().hasAll(['ownerName'])
+        && validDeckMetadata(data);
+    }
+
     match /decks/{deckId} {
       // Public metadata is readable by everyone; private metadata is owner-only.
       allow get, list: if resource.data.isPublic == true
@@ -58,7 +66,7 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
-        && validDeckMetadata(request.resource.data);
+        && validNewDeck(request.resource.data);
 
       allow update: if ownsDeck(resource.data.ownerUid)
         && request.resource.data.ownerUid == resource.data.ownerUid
