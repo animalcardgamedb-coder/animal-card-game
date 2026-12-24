@@ -148,6 +148,40 @@
     @media (max-width:600px) { #account-controls { top: 12px; left: 10px; gap: 5px; } #account-controls button { padding: 8px 10px; } .feature-modal-content { padding: 20px 15px; } }
   </style>
 
+
+  <style>
+    .official-tournament-deck-list { display:none; }
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      body.printing-official-deck-list { padding:0 !important; background:#fff !important; }
+      body.printing-official-deck-list > * { display:none !important; }
+      body.printing-official-deck-list #deck-preview-screen { display:block !important; width:auto !important; max-width:none !important; margin:0 !important; padding:0 !important; }
+      body.printing-official-deck-list #deck-preview-screen > * { display:none !important; }
+      body.printing-official-deck-list #official-tournament-deck-list { display:block !important; color:#111; font-family:"Noto Sans JP",sans-serif; font-size:9pt; }
+      .official-sheet-header h1 { margin:0 0 5mm; text-align:center; font-size:17pt; letter-spacing:.12em; }
+      .official-event-fields { display:grid; grid-template-columns:1fr 1fr; gap:3mm 7mm; border:1px solid #222; padding:3mm; }
+      .official-event-fields > div { min-height:7mm; border-bottom:1px solid #888; }
+      .official-event-fields .official-wide { grid-column:1 / -1; }
+      .official-event-fields span { display:inline-block; min-width:55%; }
+      .official-event-fields strong { font-weight:600; }
+      .official-total-fields { display:grid; grid-template-columns:repeat(3,1fr); gap:2mm; margin-top:3mm; }
+      .official-total-fields > div { border:1px solid #333; padding:2mm; text-align:center; }
+      .official-total-fields b { display:block; font-size:13pt; }
+      .official-sheet-note { margin:2mm 0 3mm; font-size:8pt; }
+      .official-deck-columns { display:grid; grid-template-columns:1.15fr 1fr 1fr; gap:3mm; align-items:start; }
+      .official-deck-section { min-width:0; break-inside:avoid; }
+      .official-deck-section h2 { margin:0; padding:2mm 1mm; border:1px solid #222; border-bottom:0; font-size:9pt; text-align:center; }
+      .official-deck-section table { width:100%; border-collapse:collapse; table-layout:fixed; }
+      .official-deck-section th,.official-deck-section td { border:1px solid #555; padding:1mm; height:6mm; overflow-wrap:anywhere; }
+      .official-deck-section th { background:#eee !important; }
+      .official-deck-section th:first-child,.official-deck-section .official-qty { width:13mm; text-align:center; }
+      .official-judge-fields { display:grid; grid-template-columns:1fr 1fr; gap:4mm; margin-top:4mm; break-inside:avoid; }
+      .official-judge-fields > div { display:grid; grid-template-columns:1fr 1fr; gap:2mm; border:1px solid #333; padding:2mm; min-height:18mm; }
+      .official-judge-fields strong { grid-column:1 / -1; }
+      .official-judge-fields span { border-bottom:1px solid #888; font-size:8pt; }
+    }
+  </style>
+
 </head>
 
 
@@ -456,7 +490,7 @@
   <section id="deck-preview-screen" class="app-screen" hidden>
     <div class="screen-title-row"><button class="back-button" type="button" data-back="builder" aria-label="編集画面へ戻る">‹</button><div><p class="eyebrow">デッキ確認</p><h1 id="preview-deck-name"></h1></div><div class="preview-title-actions"><button id="print-deck-button" class="toolbar-icon-button" type="button" title="印刷">印刷</button></div></div>
     <section class="deck-description-preview"><h2>デッキ説明</h2><p id="preview-deck-description"></p></section>
-    <div class="preview-toolbar toolbar-panel"><button id="draw-hand-button" class="outline-button" type="button">手札確認</button><button id="analyze-deck-button" class="outline-button" type="button">デッキ分析</button><button id="preview-view-toggle" class="toolbar-icon-button" type="button">文字一覧</button><label class="preview-copy-toggle"><input id="preview-expand-copies" type="checkbox"> 枚数分カードを個別表示</label><button id="preview-export-button" class="outline-button" type="button">書き出し</button><button id="preview-image-export-button" class="outline-button" type="button">画像保存</button><button id="preview-copy-button" class="outline-button" type="button">デッキコピー</button></div>
+    <div class="preview-toolbar toolbar-panel"><button id="draw-hand-button" class="outline-button" type="button">手札確認</button><button id="analyze-deck-button" class="outline-button" type="button">デッキ分析</button><button id="preview-view-toggle" class="toolbar-icon-button" type="button">文字一覧</button><label class="preview-copy-toggle"><input id="preview-expand-copies" type="checkbox"> 枚数分カードを個別表示</label><button id="preview-export-button" class="outline-button" type="button">書き出し</button><button id="preview-image-export-button" class="outline-button" type="button">画像保存</button><button id="official-deck-list-button" class="outline-button" type="button">大会用デッキリスト</button><button id="preview-copy-button" class="outline-button" type="button">デッキコピー</button></div>
     <p id="preview-updated-at" class="preview-meta"></p>
     <div class="preview-count"><span>デッキ合計（3領域）</span><strong id="preview-total-count"></strong></div>
     <div id="preview-card-sections" class="preview-card-sections">
@@ -476,6 +510,7 @@
     <div id="preview-text-list" class="preview-text-list" hidden></div>
     <section id="preview-print-sheet" class="preview-print-sheet" aria-hidden="true" hidden></section>
     <section id="preview-export-sheet" class="preview-export-sheet" aria-hidden="true"></section>
+    <section id="official-tournament-deck-list" class="official-tournament-deck-list" aria-hidden="true"></section>
   </section>
 
   <div id="deck-export-format-modal" class="deck-export-format-modal" hidden aria-hidden="true">
