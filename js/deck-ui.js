@@ -848,7 +848,8 @@
       if (current) current.quantity += quantity;
       else grouped.set(key, { name, quantity });
     });
-    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    // Mapは最初にカードが登場した順を保持するため、デッキ登録順で出力する。
+    return [...grouped.values()];
   }
 
   async function printOfficialTournamentDeckList(deck) {
