@@ -1648,15 +1648,35 @@
     // Register this action before the rest of page initialization. If another
     // initializer fails, the tournament-list button must still remain usable.
     const officialListButton = $("official-deck-list-button");
+    const officialListStatus = $("official-deck-list-status");
     if (officialListButton) {
+      const finishOfficialList = () => {
+        officialListButton.disabled = false;
+        officialListButton.classList.remove("is-loading");
+        officialListButton.querySelector(".official-list-button-label").textContent = "大会用デッキリスト";
+        if (officialListStatus) officialListStatus.textContent = "";
+      };
       officialListButton.addEventListener("click", () => {
-        try {
-          if (!state.deck) throw new Error("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
-          printOfficialTournamentDeckList(state.deck);
-        } catch (error) {
-          console.error("[大会用デッキリスト]", error);
-          alert("大会用デッキリストを開けませんでした。\\n" + (error?.message || String(error)));
-        }
+        if (officialListButton.disabled) return;
+        officialListButton.disabled = true;
+        officialListButton.classList.add("is-loading");
+        officialListButton.querySelector(".official-list-button-label").textContent = "準備中…";
+        if (officialListStatus) officialListStatus.textContent = "デッキリストを作成しています…";
+        // Let the loading indicator paint before opening the browser print dialog.
+        window.setTimeout(() => {
+          try {
+            if (!state.deck) throw new Error("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
+            if (officialListStatus) officialListStatus.textContent = "印刷画面を開いています…";
+            window.addEventListener("afterprint", finishOfficialList, { once: true });
+            printOfficialTournamentDeckList(state.deck);
+            window.setTimeout(finishOfficialList, 60000);
+          } catch (error) {
+            console.error("[大会用デッキリスト]", error);
+            finishOfficialList();
+            if (officialListStatus) officialListStatus.textContent = "出力に失敗しました。";
+            alert("大会用デッキリストを開けませんでした。\\n" + (error?.message || String(error)));
+          }
+        }, 120);
       });
     }
     prepareSearchPanel();
