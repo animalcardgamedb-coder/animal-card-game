@@ -6,6 +6,8 @@
   const GLOSSARY_CACHE_TTL_MS = 5 * 60 * 1000;
   const state = { screen: "search", tab: "mine", decks: [], deck: null, builderQuery: "", publicView: false, previewText: false, compact: false, addItem: null, pendingCard: null, cardLimit: 120, pile: "main", registeredTags: [], normalFilterState: null, builderFilterState: null, dragItemId: null, dragPile: null, dragSearchItem: null, dragKind: null, deckSort: "source", ignoreRemoveUntil: 0, glossary: [], glossaryLoadedAt: 0, glossaryLoadPromise: null, editingGlossaryId: null, drawMain: [], drawTerritory: [] };
   const app = () => window.animalDeckApp;
+  let deckListRequestId = 0;
+  let deckOpenRequestId = 0;
   const ICON_COLUMNS_STORAGE_KEY = "animalCardGame.iconColumns";
   const clampIconColumns = value => Math.max(1, Math.min(12, Math.trunc(Number(value) || 5)));
   const readSavedIconColumns = () => {
@@ -235,19 +237,30 @@
   }
   function setStatus(message) { $("deck-library-status").textContent = message || ""; }
   async function refreshDecks() {
+    const requestId = ++deckListRequestId;
+    deckOpenRequestId++;
+    const requestedTab = state.tab;
     const list = $("deck-library-list");
-    list.innerHTML = "";
-    if (state.tab === "mine" && !app()?.isSignedIn()) {
+    list.replaceChildren();
+    if (requestedTab === "mine" && !app()?.isSignedIn()) {
+      if (requestId !== deckListRequestId || state.screen !== "decks" || state.tab !== requestedTab) return;
       setStatus("デッキを使うには、右上のメニューからログインしてください。");
-      renderDeckTiles([]); return;
+      state.decks = [];
+      renderDeckTiles([]);
+      return;
     }
     setStatus("デッキを読み込んでいます…");
     try {
-      state.decks = state.tab === "mine" ? await app().listOwned(true) : await app().listPublic(true);
+      const decks = requestedTab === "mine" ? await app().listOwned(true) : await app().listPublic(true);
+      if (requestId !== deckListRequestId || state.screen !== "decks" || state.tab !== requestedTab) return;
+      state.decks = decks;
       renderDeckTiles(state.decks);
-      const more = state.tab === "mine" ? app().hasMoreOwned() : app().hasMorePublic();
-      setStatus(state.decks.length ? `${state.decks.length}件を表示中${more ? "（さらに読み込めます）" : ""}` : (state.tab === "mine" ? "デッキはまだありません。「新しいデッキ」から作成できます。" : "公開デッキはまだありません。"));
-    } catch (error) { setStatus(error.message || "デッキを読み込めませんでした。ログイン状態や通信を確認してください。"); }
+      const more = requestedTab === "mine" ? app().hasMoreOwned() : app().hasMorePublic();
+      setStatus(state.decks.length ? `${state.decks.length}件を表示中${more ? "（さらに読み込めます）" : ""}` : (requestedTab === "mine" ? "デッキはまだありません。「新しいデッキ」から作成できます。" : "公開デッキはまだありません。"));
+    } catch (error) {
+      if (requestId !== deckListRequestId || state.screen !== "decks" || state.tab !== requestedTab) return;
+      setStatus(error.message || "デッキを読み込めませんでした。ログイン状態や通信を確認してください。");
+    }
   }
   function readPublicDeckTagFilters() {
     return Array.from($("deck-tag-filter-options")?.querySelectorAll("button.is-selected") || []).map(button => button.dataset.tag);
@@ -325,12 +338,20 @@
     }
   }
   async function openDeck(deck) {
+    const requestedTab = state.tab;
+    const requestId = ++deckOpenRequestId;
     try {
-      state.deck = state.tab === "mine" ? await app().select(deck.id) : app().viewPublic(await app().getPublicById(deck.id));
-      state.publicView = state.tab !== "mine";
+      const selectedDeck = requestedTab === "mine"
+        ? await app().select(deck.id)
+        : app().viewPublic(await app().getPublicById(deck.id));
+      if (requestId !== deckOpenRequestId || state.screen !== "decks" || state.tab !== requestedTab) return;
+      state.deck = selectedDeck;
+      state.publicView = requestedTab !== "mine";
       setScreen(state.publicView ? "preview" : "builder");
+    } catch (error) {
+      if (requestId !== deckOpenRequestId || state.screen !== "decks" || state.tab !== requestedTab) return;
+      setStatus(error.message || "デッキを開けませんでした。");
     }
-    catch (error) { setStatus(error.message || "デッキを開けませんでした。"); }
   }
   function readDeckSettingsDraft(deckId) {
     if (!deckId) return null;
