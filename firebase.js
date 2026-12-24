@@ -734,17 +734,14 @@ window.animalDeckApp = {
     if (reserveCards.length > 200 || considerationCards.length > 200) throw new Error("予備デッキまたは検討中のカード種類数が上限を超えています。");
     const safeName = String(name || "").trim().slice(0, 50);
     if (!safeName) throw new Error("デッキ名を入力してください。");
-    const deckRef = await addDoc(collection(db, "decks"), {
+    const deckRef = await createSplitDeck({
       ownerUid: signedInUser.uid,
       ownerName: String(signedInUser.displayName || "プレイヤー").slice(0, 50),
       name: safeName,
       tags: normalizeTags(tags),
       description: "",
-      isPublic: false,
-      cards: [], territoryCards: [], reserveCards, considerationCards,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+      isPublic: false
+    }, { cards: [], territoryCards: [], reserveCards, considerationCards });
     invalidatePublicDeckCache();
     await loadSelectedDeck(deckRef.id);
     return this.current();
@@ -760,19 +757,18 @@ window.animalDeckApp = {
     const safeBaseName = String(selectedDeck.name || "デッキ").trim().slice(0, 50);
     const copyName = String(safeBaseName + " のコピー").slice(0, 50);
 
-    const deckRef = await addDoc(collection(db, "decks"), {
+    const deckRef = await createSplitDeck({
       ownerUid: signedInUser.uid,
       ownerName: String(signedInUser.displayName || "プレイヤー").slice(0, 50),
       name: copyName,
       tags: normalizeTags(selectedDeck.tags),
       description: String(selectedDeck.description || "").slice(0, 2000),
-      isPublic: false,
+      isPublic: false
+    }, {
       cards: copyArray(selectedDeck.cards),
       territoryCards: copyArray(selectedDeck.territoryCards),
       reserveCards: copyArray(selectedDeck.reserveCards),
-      considerationCards: copyArray(selectedDeck.considerationCards),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
+      considerationCards: copyArray(selectedDeck.considerationCards)
     });
 
     invalidatePublicDeckCache();
@@ -859,6 +855,8 @@ window.animalDeckApp = {
       isPublic: Boolean(isPublic),
       tags: normalizeTags(tags),
       description: safeDescription,
+      ...deckSummaryFields(selectedDeck),
+      contentVersion: 2,
       updatedAt: serverTimestamp()
     });
     invalidatePublicDeckCache();
@@ -877,8 +875,7 @@ window.animalDeckApp = {
     const tf=targetPile==="reserve"?"reserveCards":targetPile==="territory"?"territoryCards":"cards";
     if(sf===tf)return this.saveCards(sourceCards,sourcePile);
     if(targetPile==="reserve"&&targetCards.reduce((a,c)=>a+Math.max(1,Number(c?.quantity)||1),0)>15)throw new Error("予備デッキは合計15枚までです。");
-    await updateDoc(doc(db,"decks",selectedDeckId),{[sf]:sourceCards,[tf]:targetCards,updatedAt:serverTimestamp()});
-    invalidatePublicDeckCache();selectedDeck={...selectedDeck,[sf]:sourceCards,[tf]:targetCards};return this.current();
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, [sf]: sourceCards, [tf]: targetCards });return this.current();
   },
   async saveCards(cards, pile = "main") {
     if (!signedInUser || !selectedDeckId || !selectedDeck) throw new Error("ログインしてデッキを選択してください。");
@@ -886,9 +883,7 @@ window.animalDeckApp = {
     const field = pile === "territory" ? "territoryCards" : pile === "reserve" ? "reserveCards" : "cards";
     // Main deck intentionally has no card-count limit. Reserve additions are validated in addCard().
     // Older decks may already exceed a limit. Allow removals and reordering; additions are checked in addCard().
-    await updateDoc(doc(db, "decks", selectedDeckId), { [field]: cards, updatedAt: serverTimestamp() });
-    invalidatePublicDeckCache();
-    selectedDeck = { ...selectedDeck, [field]: cards };
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, [field]: cards });
     renderOwnedDeckCards();
     return this.current();
   },
@@ -906,9 +901,7 @@ window.animalDeckApp = {
       const normalizedItemId = /^(card|territory):/.test(itemId) ? itemId : "card:" + itemId;
       return { itemId: normalizedItemId, name, quantity };
     });
-    await updateDoc(doc(db, "decks", selectedDeckId), { [field]: clean, updatedAt: serverTimestamp() });
-    invalidatePublicDeckCache();
-    selectedDeck = { ...selectedDeck, [field]: clean };
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, [field]: clean });
     renderOwnedDeckCards();
     return this.current();
   },
