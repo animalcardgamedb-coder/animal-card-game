@@ -1667,8 +1667,8 @@
           try {
             if (!state.deck) throw new Error("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
             if (officialListStatus) officialListStatus.textContent = "印刷画面を開いています…";
-            printOfficialTournamentDeckList(state.deck);
             window.addEventListener("afterprint", finishOfficialList, { once: true });
+            printOfficialTournamentDeckList(state.deck);
             window.setTimeout(finishOfficialList, 60000);
           } catch (error) {
             console.error("[大会用デッキリスト]", error);
