@@ -51,7 +51,7 @@ class SplitDeckStorageContractTests(unittest.TestCase):
     def test_content_rules_keep_the_200_entry_limit(self):
         body = function_body(RULES, "function validDeckContent(data)")
         for field in ("cards", "territoryCards", "reserveCards", "considerationCards"):
-            self.assertRegex(body, rf"{field} is list && data\\.{field}\\.size\\(\\) <= 200")
+            self.assertRegex(body, rf"{field} is list && data\.{field}\.size\(\) <= 200")
 
     def test_public_and_owned_overviews_are_loaded_in_50_item_pages(self):
         self.assertIn("const DECK_PAGE_SIZE = 50", CLIENT)
