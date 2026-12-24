@@ -305,6 +305,8 @@
       const more = document.createElement("button");
       more.type = "button";
       more.className = "outline-button deck-load-more";
+      more.style.gridColumn = "1 / -1";
+      more.style.justifySelf = "center";
       more.textContent = "さらに50件読み込む";
       more.addEventListener("click", async () => {
         more.disabled = true;
