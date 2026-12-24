@@ -1645,6 +1645,20 @@
     });
   }
   document.addEventListener("DOMContentLoaded", () => {
+    // Register this action before the rest of page initialization. If another
+    // initializer fails, the tournament-list button must still remain usable.
+    const officialListButton = $("official-deck-list-button");
+    if (officialListButton) {
+      officialListButton.addEventListener("click", () => {
+        try {
+          if (!state.deck) throw new Error("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
+          printOfficialTournamentDeckList(state.deck);
+        } catch (error) {
+          console.error("[大会用デッキリスト]", error);
+          alert("大会用デッキリストを開けませんでした。\\n" + (error?.message || String(error)));
+        }
+      });
+    }
     prepareSearchPanel();
     applySharedIconColumns(readSavedIconColumns(), false);
     void loadGlossaryCache().catch(() => {});
@@ -1933,7 +1947,7 @@
          button.disabled = false;
        }
      });
-    $("official-deck-list-button").addEventListener("click", () => printOfficialTournamentDeckList(state.deck));
+
     $("print-deck-button").addEventListener("click", () => {
       document.body.classList.add("printing-deck-summary");
       const clearPrintMode = () => document.body.classList.remove("printing-deck-summary");
