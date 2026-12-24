@@ -292,7 +292,7 @@
     if (sort === "name") filtered.sort((a,b) => String(a.name).localeCompare(String(b.name), "ja"));
     if (sort === "count") filtered.sort((a,b) => count(b)-count(a));
     if (state.compact) list.classList.add("compact"); else list.classList.remove("compact");
-    if (!filtered.length) { list.innerHTML = `<div class="empty-state">${queryText || selectedTags.length ? "条件に合うデッキはありません。" : (state.tab === "mine" ? "ここに作成したデッキが表示されます。" : "公開されているデッキがここに表示されます。")}</div>`; return; }
+    if (!filtered.length) { list.innerHTML = `<div class="empty-state">${queryText || selectedTags.length ? "条件に合うデッキはありません。" : (state.tab === "mine" ? "ここに作成したデッキが表示されます。" : "公開されているデッキがここに表示されます。")}</div>`; }
     filtered.forEach(deck => {
       const tile = document.createElement("button"); tile.type = "button"; tile.className = "deck-tile";
       const first = (deck.coverItemId ? byItemId(deck.coverItemId)?.image_url : null) || allPileCards(deck).map(card => byItemId(card.itemId)?.image_url).find(Boolean);
