@@ -941,15 +941,15 @@
       const mainRows = sections[0].cards.slice(pageIndex * sections[0].capacity, (pageIndex + 1) * sections[0].capacity);
       const territoryRows = sections[1].cards.slice(pageIndex * sections[1].capacity, (pageIndex + 1) * sections[1].capacity);
       const reserveRows = sections[2].cards.slice(pageIndex * sections[2].capacity, (pageIndex + 1) * sections[2].capacity);
-      drawRows({ rows: mainRows }, 57, 127, 279, 25.25, 215);
-      drawRows({ rows: territoryRows }, 464, 540, 279, 25.25, 210);
-      drawRows({ rows: reserveRows }, 464, 540, 591, 24.75, 210);
+      drawRows({ rows: mainRows }, 57, 127, 304.25, 25.25, 215);
+      drawRows({ rows: territoryRows }, 464, 540, 304.25, 25.25, 210);
+      drawRows({ rows: reserveRows }, 464, 540, 615.75, 24.75, 210);
 
       // 合計枚数は先頭ページだけに記載する。
       if (pageIndex === 0) {
-        drawText(String(totals[0]), 383, 192, 76, 24, "center");
-        drawText(String(totals[1]), 547, 192, 76, 24, "center");
-        drawText(String(totals[2]), 711, 192, 76, 24, "center");
+        drawText(String(totals[0]), 380, 212, 76, 24, "center");
+        drawText(String(totals[1]), 528, 212, 76, 24, "center");
+        drawText(String(totals[2]), 675, 212, 76, 24, "center");
       }
 
       const overlayBytes = await new Promise((resolve, reject) => {
