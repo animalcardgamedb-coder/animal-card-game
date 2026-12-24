@@ -10,63 +10,50 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == ownerUid;
     }
 
-    function validNewDeck(data) {
+    function validDeckMetadata(data) {
       return data.keys().hasAll([
-          'ownerUid', 'ownerName', 'name', 'isPublic',
-          'cards', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerUid', 'ownerName', 'name', 'isPublic',
-          'cards', 'createdAt', 'updatedAt', 'tags', 'description', 'territoryCards',
-          'reserveCards', 'considerationCards'
+          'ownerUid', 'name', 'isPublic', 'createdAt', 'updatedAt'
         ])
         && data.ownerUid is string
-        && data.ownerName is string
-        && data.ownerName.size() <= 50
+        && (!data.keys().hasAny(['ownerName']) || (data.ownerName is string && data.ownerName.size() <= 50))
         && data.name is string
         && data.name.size() > 0
         && data.name.size() <= 50
         && data.isPublic is bool
-        && data.cards is list
-        && data.cards.size() <= 200
-        // The builder no longer limits territory decks to ten entries. Keep
-        // the rules aligned with the 200-entry limit enforced by saveCards().
-        && (!data.keys().hasAny(['territoryCards']) || (data.territoryCards is list && data.territoryCards.size() <= 200))
-        && (!data.keys().hasAny(['reserveCards']) || (data.reserveCards is list && data.reserveCards.size() <= 200))
-        && (!data.keys().hasAny(['considerationCards']) || (data.considerationCards is list && data.considerationCards.size() <= 200))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
-        && (!data.keys().hasAny(['tags'])
-          || (data.tags is list && data.tags.size() <= 12))
-        && (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 2000));
-    }
-
-    function validDeckUpdate(data) {
-      // Only allow owners to edit supported fields, while leaving legacy fields intact.
-      // Older decks may have additional fields, so updates should not reject them.
-      return data.keys().hasAll([
-          'ownerUid', 'name', 'isPublic', 'cards', 'createdAt', 'updatedAt'
-        ])
-        && data.ownerUid is string
-        && data.name is string
-        && data.name.size() > 0
-        && data.name.size() <= 50
-        && data.isPublic is bool
-        && data.cards is list
-        && data.cards.size() <= 200
-        // The builder no longer limits territory decks to ten entries. Keep
-        // the rules aligned with the 200-entry limit enforced by saveCards().
+        && (!data.keys().hasAny(['tags']) || (data.tags is list && data.tags.size() <= 12))
+        && (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 2000))
+        && (!data.keys().hasAny(['contentVersion']) || data.contentVersion == 2)
+        && (!data.keys().hasAny(['totalCardCount']) || (data.totalCardCount is int && data.totalCardCount >= 0))
+        && (!data.keys().hasAny(['cardTypeCount']) || (data.cardTypeCount is int && data.cardTypeCount >= 0))
+        && (!data.keys().hasAny(['coverItemId']) || data.coverItemId is string)
+        && (!data.keys().hasAny(['cards']) || (data.cards is list && data.cards.size() <= 200))
         && (!data.keys().hasAny(['territoryCards']) || (data.territoryCards is list && data.territoryCards.size() <= 200))
         && (!data.keys().hasAny(['reserveCards']) || (data.reserveCards is list && data.reserveCards.size() <= 200))
-        && (!data.keys().hasAny(['considerationCards']) || (data.considerationCards is list && data.considerationCards.size() <= 200))
-        && data.updatedAt is timestamp
-        && (!data.keys().hasAny(['tags'])
-          || (data.tags is list && data.tags.size() <= 12))
-        && (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 2000));
+        && (!data.keys().hasAny(['considerationCards']) || (data.considerationCards is list && data.considerationCards.size() <= 200));
+    }
+
+    function validDeckContent(data) {
+      return data.keys().hasAll(['cards', 'territoryCards', 'reserveCards', 'considerationCards'])
+        && data.keys().hasOnly(['cards', 'territoryCards', 'reserveCards', 'considerationCards'])
+        && data.cards is list && data.cards.size() <= 200
+        && data.territoryCards is list && data.territoryCards.size() <= 200
+        && data.reserveCards is list && data.reserveCards.size() <= 200
+        && data.considerationCards is list && data.considerationCards.size() <= 200;
+    }
+
+    function validNewDeck(data) {
+      return data.keys().hasOnly([
+        'ownerUid', 'ownerName', 'name', 'isPublic', 'createdAt', 'updatedAt',
+        'tags', 'description', 'contentVersion', 'totalCardCount', 'cardTypeCount',
+        'coverItemId', 'cards', 'territoryCards', 'reserveCards', 'considerationCards'
+      ]) && data.keys().hasAll(['ownerName'])
+        && validDeckMetadata(data);
     }
 
     match /decks/{deckId} {
-      // Public decks may be read by anyone. Private decks are owner-only.
+      // Public metadata is readable by everyone; private metadata is owner-only.
       allow get, list: if resource.data.isPublic == true
         || ownsDeck(resource.data.ownerUid);
 
@@ -78,16 +65,35 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'isPublic', 'cards', 'territoryCards', 'reserveCards',
-          'considerationCards', 'tags', 'description', 'updatedAt'
+          'name', 'isPublic', 'tags', 'description', 'updatedAt',
+          'contentVersion', 'totalCardCount', 'cardTypeCount', 'coverItemId',
+          // Legacy client writes remain allowed while old app sessions roll over.
+          'cards', 'territoryCards', 'reserveCards', 'considerationCards'
         ])
-        && validDeckUpdate(request.resource.data);
+        && validDeckMetadata(request.resource.data);
 
       allow delete: if ownsDeck(resource.data.ownerUid);
+
+      match /content/{contentId} {
+        function parentBefore() {
+          return get(/databases/$(database)/documents/decks/$(deckId)).data;
+        }
+        function parentAfter() {
+          return getAfter(/databases/$(database)/documents/decks/$(deckId)).data;
+        }
+
+        allow get: if contentId == 'data'
+          && (parentBefore().isPublic == true || ownsDeck(parentBefore().ownerUid));
+        allow list: if false;
+        allow create, update: if contentId == 'data'
+          && ownsDeck(parentAfter().ownerUid)
+          && validDeckContent(request.resource.data);
+        allow delete: if contentId == 'data'
+          && ownsDeck(parentBefore().ownerUid);
+      }
     }
 
     match /deckTagCatalog/{tagId} {
-      // All users may read the shared tag catalogue; signed-in users may only add tags.
       allow get, list: if true;
       allow create: if signedIn()
         && request.resource.data.keys().hasAll(['name', 'normalized', 'createdAt', 'createdByUid'])
@@ -100,8 +106,6 @@ service cloud.firestore {
         && request.resource.data.normalized.size() <= 24
         && request.resource.data.createdAt is timestamp
         && request.resource.data.createdByUid == request.auth.uid;
-      // Anyone may soft-delete a shared tag; signed-in users may restore a tag.
-      // Keeping a tombstone prevents legacy per-user tags from reappearing after deletion.
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted'])
         && request.resource.data.deleted is bool
         && (request.resource.data.deleted == true

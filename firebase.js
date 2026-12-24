@@ -9,20 +9,20 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js";
 import {
-  addDoc,
   collection,
-  deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
   getFirestore,
   limit,
-  orderBy,
   query,
   serverTimestamp,
+  startAfter,
   setDoc,
   updateDoc,
-  where
+  where,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
 
 /*
@@ -52,6 +52,11 @@ let selectedDeck = null;
 let publicDeckCache = null;
 let publicDeckCacheAt = 0;
 let publicDeckPromise = null;
+let publicDeckCursor = null;
+let publicDeckHasMore = true;
+let ownedDeckCursor = null;
+let ownedDeckHasMore = true;
+const DECK_PAGE_SIZE = 50;
 let deckTagCache = null;
 let deckTagCacheAt = 0;
 let deckTagPromise = null;
@@ -61,6 +66,11 @@ const DECK_TAG_CACHE_TTL_MS = 60 * 1000;
 function invalidatePublicDeckCache() {
   publicDeckCache = null;
   publicDeckCacheAt = 0;
+  publicDeckCursor = null;
+  publicDeckHasMore = true;
+  publicDeckPromise = null;
+  ownedDeckCursor = null;
+  ownedDeckHasMore = true;
 }
 
 function invalidateDeckTagCache() {
@@ -159,6 +169,58 @@ function canAddTerritoryCardToList(item, cards) {
   if (info.isBasic) return true;
   const currentCount = status.byName.get(info.name.toLocaleLowerCase("ja-JP"))?.quantity || 0;
   return currentCount < 4;
+}
+
+function deckContentRef(deckId) { return doc(db, "decks", String(deckId), "content", "data"); }
+function deckContentFrom(deck) {
+  return { cards: Array.isArray(deck.cards) ? deck.cards : [], territoryCards: Array.isArray(deck.territoryCards) ? deck.territoryCards : [], reserveCards: Array.isArray(deck.reserveCards) ? deck.reserveCards : [], considerationCards: Array.isArray(deck.considerationCards) ? deck.considerationCards : [] };
+}
+function deckSummary(data) {
+  const main = Array.isArray(data.cards) ? data.cards : [];
+  const territory = Array.isArray(data.territoryCards) ? data.territoryCards : [];
+  const visible = [...main, ...territory];
+  const hasLegacyArrays = ["cards", "territoryCards", "reserveCards", "considerationCards"].some(field => Array.isArray(data[field]));
+  const total = cards => cards.reduce((sum, card) => sum + Math.max(1, Number(card?.quantity) || 1), 0);
+  return {
+    ...data,
+    totalCardCount: hasLegacyArrays || !Number.isFinite(Number(data.totalCardCount)) ? total(main) + total(territory) : Number(data.totalCardCount),
+    cardTypeCount: hasLegacyArrays || !Number.isFinite(Number(data.cardTypeCount)) ? visible.length : Number(data.cardTypeCount),
+    coverItemId: hasLegacyArrays || typeof data.coverItemId !== "string" ? String(visible.find(card => card?.itemId)?.itemId || "") : data.coverItemId
+  };
+}
+function deckSummaryFields(deck) {
+  const content = deckContentFrom(deck);
+  const visible = [...content.cards, ...content.territoryCards];
+  const total = cards => cards.reduce((sum, card) => sum + Math.max(1, Number(card?.quantity) || 1), 0);
+  return { contentVersion: 2, totalCardCount: total(content.cards) + total(content.territoryCards), cardTypeCount: visible.length, coverItemId: String(visible.find(card => card?.itemId)?.itemId || "") };
+}
+async function readDeckWithContent(deckId, snapshot) {
+  if (!snapshot?.exists()) return null;
+  const metadata = snapshot.data();
+  const contentSnapshot = await getDoc(deckContentRef(deckId));
+  const content = contentSnapshot.exists() ? contentSnapshot.data() : {};
+  // Prefer legacy arrays still present on the parent document. An older open
+  // client may have saved one pile before it refreshed to the split format.
+  return deckSummary({ id: snapshot.id, ...content, ...metadata });
+}
+async function writeDeckContent(deckId, nextDeck, metadataChanges = {}) {
+  const content = deckContentFrom(nextDeck);
+  const batch = writeBatch(db);
+  batch.set(deckContentRef(deckId), content);
+  batch.update(doc(db, "decks", deckId), { ...metadataChanges, ...deckSummaryFields(nextDeck), cards: deleteField(), territoryCards: deleteField(), reserveCards: deleteField(), considerationCards: deleteField(), updatedAt: serverTimestamp() });
+  await batch.commit();
+  invalidatePublicDeckCache();
+  return { ...nextDeck, ...content, ...metadataChanges, ...deckSummaryFields(nextDeck) };
+}
+async function createSplitDeck(data, contentData = {}) {
+  const ref = doc(collection(db, "decks"));
+  const content = deckContentFrom(contentData);
+  const batch = writeBatch(db);
+  batch.set(ref, { ...data, ...deckSummaryFields(content), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  batch.set(deckContentRef(ref.id), content);
+  await batch.commit();
+  invalidatePublicDeckCache();
+  return ref;
 }
 
 function setStatus(elementId, message) {
@@ -303,15 +365,12 @@ byId("create-deck-button")?.addEventListener("click", async () => {
     return;
   }
   try {
-    const deckRef = await addDoc(collection(db, "decks"), {
+    const deckRef = await createSplitDeck({
       ownerUid: signedInUser.uid,
       ownerName: String(signedInUser.displayName || "プレイヤー").slice(0, 50),
       name,
-      isPublic: false,
-      cards: [],
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+      isPublic: false
+    }, { cards: [] });
     invalidatePublicDeckCache();
     byId("new-deck-name").value = "";
     selectedDeckId = deckRef.id;
@@ -339,8 +398,9 @@ async function loadSelectedDeck(deckId) {
     if (!snapshot.exists() || snapshot.data().ownerUid !== signedInUser.uid) {
       throw new Error("permission-denied");
     }
+    const loadedDeck = await readDeckWithContent(snapshot.id, snapshot);
     selectedDeckId = snapshot.id;
-    selectedDeck = snapshot.data();
+    selectedDeck = loadedDeck;
     byId("selected-deck-name").value = selectedDeck.name || "";
     byId("selected-deck-visibility").value = selectedDeck.isPublic ? "public" : "private";
     byId("selected-deck-editor").hidden = false;
@@ -360,14 +420,14 @@ byId("save-deck-settings-button")?.addEventListener("click", async () => {
     return;
   }
   try {
-    await updateDoc(doc(db, "decks", selectedDeckId), {
+    selectedDeck = await writeDeckContent(selectedDeckId, {
+      ...selectedDeck,
       name,
-      isPublic: byId("selected-deck-visibility").value === "public",
-      updatedAt: serverTimestamp()
+      isPublic: byId("selected-deck-visibility").value === "public"
+    }, {
+      name,
+      isPublic: byId("selected-deck-visibility").value === "public"
     });
-    invalidatePublicDeckCache();
-    selectedDeck.name = name;
-    selectedDeck.isPublic = byId("selected-deck-visibility").value === "public";
     await loadOwnedDecks();
     setStatus("deck-status", selectedDeck.isPublic ? "デッキを公開しました。" : "デッキを非公開にしました。");
   } catch (error) {
@@ -379,7 +439,10 @@ byId("delete-deck-button")?.addEventListener("click", async () => {
   if (!selectedDeckId || !signedInUser) return;
   if (!window.confirm("このデッキを削除します。よろしいですか？")) return;
   try {
-    await deleteDoc(doc(db, "decks", selectedDeckId));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "decks", selectedDeckId));
+    batch.delete(deckContentRef(selectedDeckId));
+    await batch.commit();
     invalidatePublicDeckCache();
     selectedDeckId = "";
     selectedDeck = null;
@@ -397,12 +460,7 @@ function updateAddCardButton() {
 
 async function saveDeckCards(cards, successMessage) {
   try {
-    await updateDoc(doc(db, "decks", selectedDeckId), {
-      cards,
-      updatedAt: serverTimestamp()
-    });
-    invalidatePublicDeckCache();
-    selectedDeck.cards = cards;
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, cards });
     renderOwnedDeckCards();
     setStatus("deck-status", successMessage);
   } catch (error) {
@@ -454,9 +512,10 @@ async function loadPublicDecks() {
     decks.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     decks.forEach(data => {
       const item = document.createElement("li");
-      const cards = Array.isArray(data.cards) ? data.cards : [];
-      const summary = cards.map(card => `${card.name || "カード"} × ${card.quantity || 1}`).join("、");
-      item.textContent = `${data.name || "名前のないデッキ"}（${data.ownerName || "プレイヤー"}）${summary ? `：${summary}` : "：カードなし"}`;
+      const total = Number.isFinite(Number(data.totalCardCount))
+        ? Number(data.totalCardCount)
+        : (Array.isArray(data.cards) ? data.cards : []).reduce((sum, card) => sum + Math.max(1, Number(card.quantity) || 1), 0);
+      item.textContent = `${data.name || "名前のないデッキ"}（${data.ownerName || "プレイヤー"}）・${total}枚`;
       list.append(item);
     });
     if (snapshot.empty) {
@@ -559,48 +618,47 @@ window.animalDeckApp = {
     selectedDeck = { ...deck };
     return this.current();
   },
-  async listOwned() {
+  async listOwned(reset = true) {
     if (!signedInUser) return [];
-    const snapshot = await getDocs(query(
-      collection(db, "decks"),
-      where("ownerUid", "==", signedInUser.uid)
-    ));
-    return snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-      .sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+    if (reset) { ownedDeckCursor = null; ownedDeckHasMore = true; this._ownedDeckCache = []; }
+    if (!ownedDeckHasMore) return [...(this._ownedDeckCache || [])];
+    let ownedQuery = query(collection(db, "decks"), where("ownerUid", "==", signedInUser.uid), limit(DECK_PAGE_SIZE));
+    if (ownedDeckCursor) ownedQuery = query(collection(db, "decks"), where("ownerUid", "==", signedInUser.uid), startAfter(ownedDeckCursor), limit(DECK_PAGE_SIZE));
+    const snapshot = await getDocs(ownedQuery);
+    if (snapshot.docs.length) ownedDeckCursor = snapshot.docs[snapshot.docs.length - 1];
+    ownedDeckHasMore = snapshot.docs.length === DECK_PAGE_SIZE;
+    const page = snapshot.docs.map(item => deckSummary({ id: item.id, ...item.data() }));
+    this._ownedDeckCache = [...(this._ownedDeckCache || []), ...page];
+    return [...this._ownedDeckCache].sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
   },
+  hasMoreOwned() { return ownedDeckHasMore; },
+  async loadMoreOwned() { return this.listOwned(false); },
   async getPublicById(id) {
     const safeId = String(id || "").trim();
     if (!safeId) return null;
     const snapshot = await getDoc(doc(db, "decks", safeId));
     if (!snapshot.exists() || snapshot.data().isPublic !== true) return null;
-    return { id: snapshot.id, ...snapshot.data() };
+    return readDeckWithContent(safeId, snapshot);
   },
-  async listPublic() {
-    const now = Date.now();
-    if (publicDeckCache && now - publicDeckCacheAt < PUBLIC_DECK_CACHE_TTL_MS) {
-      return publicDeckCache.map(deck => ({ ...deck }));
-    }
-    if (publicDeckPromise) return (await publicDeckPromise).map(deck => ({ ...deck }));
-
+  async listPublic(reset = true) {
+    if (reset) { publicDeckCursor = null; publicDeckHasMore = true; publicDeckCache = []; publicDeckCacheAt = 0; }
+    if (!publicDeckHasMore) return [...(publicDeckCache || [])];
+    let publicQuery = query(collection(db, "decks"), where("isPublic", "==", true), limit(DECK_PAGE_SIZE));
+    if (publicDeckCursor) publicQuery = query(collection(db, "decks"), where("isPublic", "==", true), startAfter(publicDeckCursor), limit(DECK_PAGE_SIZE));
     publicDeckPromise = (async () => {
-      const snapshot = await getDocs(query(
-        collection(db, "decks"),
-        where("isPublic", "==", true),
-        limit(100)
-      ));
-      const decks = snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-      publicDeckCache = decks;
+      const snapshot = await getDocs(publicQuery);
+      if (snapshot.docs.length) publicDeckCursor = snapshot.docs[snapshot.docs.length - 1];
+      publicDeckHasMore = snapshot.docs.length === DECK_PAGE_SIZE;
+      const page = snapshot.docs.map(item => deckSummary({ id: item.id, ...item.data() }));
+      publicDeckCache = [...(publicDeckCache || []), ...page];
       publicDeckCacheAt = Date.now();
-      return decks;
+      return [...publicDeckCache].sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     })();
-
-    try {
-      return (await publicDeckPromise).map(deck => ({ ...deck }));
-    } finally {
-      publicDeckPromise = null;
-    }
+    try { return await publicDeckPromise; }
+    finally { publicDeckPromise = null; }
   },
+  hasMorePublic() { return publicDeckHasMore; },
+  async loadMorePublic() { return this.listPublic(false); },
   async listDeckTags() {
     const now = Date.now();
     if (deckTagCache && now - deckTagCacheAt < DECK_TAG_CACHE_TTL_MS) return [...deckTagCache];
@@ -686,17 +744,14 @@ window.animalDeckApp = {
     if (reserveCards.length > 200 || considerationCards.length > 200) throw new Error("予備デッキまたは検討中のカード種類数が上限を超えています。");
     const safeName = String(name || "").trim().slice(0, 50);
     if (!safeName) throw new Error("デッキ名を入力してください。");
-    const deckRef = await addDoc(collection(db, "decks"), {
+    const deckRef = await createSplitDeck({
       ownerUid: signedInUser.uid,
       ownerName: String(signedInUser.displayName || "プレイヤー").slice(0, 50),
       name: safeName,
       tags: normalizeTags(tags),
       description: "",
-      isPublic: false,
-      cards: [], territoryCards: [], reserveCards, considerationCards,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+      isPublic: false
+    }, { cards: [], territoryCards: [], reserveCards, considerationCards });
     invalidatePublicDeckCache();
     await loadSelectedDeck(deckRef.id);
     return this.current();
@@ -712,19 +767,18 @@ window.animalDeckApp = {
     const safeBaseName = String(selectedDeck.name || "デッキ").trim().slice(0, 50);
     const copyName = String(safeBaseName + " のコピー").slice(0, 50);
 
-    const deckRef = await addDoc(collection(db, "decks"), {
+    const deckRef = await createSplitDeck({
       ownerUid: signedInUser.uid,
       ownerName: String(signedInUser.displayName || "プレイヤー").slice(0, 50),
       name: copyName,
       tags: normalizeTags(selectedDeck.tags),
       description: String(selectedDeck.description || "").slice(0, 2000),
-      isPublic: false,
+      isPublic: false
+    }, {
       cards: copyArray(selectedDeck.cards),
       territoryCards: copyArray(selectedDeck.territoryCards),
       reserveCards: copyArray(selectedDeck.reserveCards),
-      considerationCards: copyArray(selectedDeck.considerationCards),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
+      considerationCards: copyArray(selectedDeck.considerationCards)
     });
 
     invalidatePublicDeckCache();
@@ -806,15 +860,18 @@ window.animalDeckApp = {
     const safeName = String(name || "").trim().slice(0, 50);
     if (!safeName) throw new Error("デッキ名を入力してください。");
     const safeDescription = String(description || "").slice(0, 2000);
-    await updateDoc(doc(db, "decks", selectedDeckId), {
+    selectedDeck = await writeDeckContent(selectedDeckId, {
+      ...selectedDeck,
       name: safeName,
       isPublic: Boolean(isPublic),
       tags: normalizeTags(tags),
-      description: safeDescription,
-      updatedAt: serverTimestamp()
+      description: safeDescription
+    }, {
+      name: safeName,
+      isPublic: Boolean(isPublic),
+      tags: normalizeTags(tags),
+      description: safeDescription
     });
-    invalidatePublicDeckCache();
-    selectedDeck = { ...selectedDeck, name: safeName, isPublic: Boolean(isPublic), tags: normalizeTags(tags), description: safeDescription };
     return this.current();
   },
   territoryLimitStatus() {
@@ -829,8 +886,7 @@ window.animalDeckApp = {
     const tf=targetPile==="reserve"?"reserveCards":targetPile==="territory"?"territoryCards":"cards";
     if(sf===tf)return this.saveCards(sourceCards,sourcePile);
     if(targetPile==="reserve"&&targetCards.reduce((a,c)=>a+Math.max(1,Number(c?.quantity)||1),0)>15)throw new Error("予備デッキは合計15枚までです。");
-    await updateDoc(doc(db,"decks",selectedDeckId),{[sf]:sourceCards,[tf]:targetCards,updatedAt:serverTimestamp()});
-    invalidatePublicDeckCache();selectedDeck={...selectedDeck,[sf]:sourceCards,[tf]:targetCards};return this.current();
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, [sf]: sourceCards, [tf]: targetCards });return this.current();
   },
   async saveCards(cards, pile = "main") {
     if (!signedInUser || !selectedDeckId || !selectedDeck) throw new Error("ログインしてデッキを選択してください。");
@@ -838,9 +894,7 @@ window.animalDeckApp = {
     const field = pile === "territory" ? "territoryCards" : pile === "reserve" ? "reserveCards" : "cards";
     // Main deck intentionally has no card-count limit. Reserve additions are validated in addCard().
     // Older decks may already exceed a limit. Allow removals and reordering; additions are checked in addCard().
-    await updateDoc(doc(db, "decks", selectedDeckId), { [field]: cards, updatedAt: serverTimestamp() });
-    invalidatePublicDeckCache();
-    selectedDeck = { ...selectedDeck, [field]: cards };
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, [field]: cards });
     renderOwnedDeckCards();
     return this.current();
   },
@@ -858,9 +912,7 @@ window.animalDeckApp = {
       const normalizedItemId = /^(card|territory):/.test(itemId) ? itemId : "card:" + itemId;
       return { itemId: normalizedItemId, name, quantity };
     });
-    await updateDoc(doc(db, "decks", selectedDeckId), { [field]: clean, updatedAt: serverTimestamp() });
-    invalidatePublicDeckCache();
-    selectedDeck = { ...selectedDeck, [field]: clean };
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, [field]: clean });
     renderOwnedDeckCards();
     return this.current();
   },
@@ -899,7 +951,10 @@ window.animalDeckApp = {
   },
   async deleteCurrent() {
     if (!signedInUser || !selectedDeckId) throw new Error("先にデッキを選択してください。");
-    await deleteDoc(doc(db, "decks", selectedDeckId));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "decks", selectedDeckId));
+    batch.delete(deckContentRef(selectedDeckId));
+    await batch.commit();
     invalidatePublicDeckCache();
     selectedDeckId = "";
     selectedDeck = null;
