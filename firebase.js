@@ -12,6 +12,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -20,9 +21,11 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  startAfter,
   setDoc,
   updateDoc,
-  where
+  where,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js";
 
 /*
@@ -52,6 +55,11 @@ let selectedDeck = null;
 let publicDeckCache = null;
 let publicDeckCacheAt = 0;
 let publicDeckPromise = null;
+let publicDeckCursor = null;
+let publicDeckHasMore = true;
+let ownedDeckCursor = null;
+let ownedDeckHasMore = true;
+const DECK_PAGE_SIZE = 50;
 let deckTagCache = null;
 let deckTagCacheAt = 0;
 let deckTagPromise = null;
@@ -61,6 +69,11 @@ const DECK_TAG_CACHE_TTL_MS = 60 * 1000;
 function invalidatePublicDeckCache() {
   publicDeckCache = null;
   publicDeckCacheAt = 0;
+  publicDeckCursor = null;
+  publicDeckHasMore = true;
+  publicDeckPromise = null;
+  ownedDeckCursor = null;
+  ownedDeckHasMore = true;
 }
 
 function invalidateDeckTagCache() {
@@ -159,6 +172,50 @@ function canAddTerritoryCardToList(item, cards) {
   if (info.isBasic) return true;
   const currentCount = status.byName.get(info.name.toLocaleLowerCase("ja-JP"))?.quantity || 0;
   return currentCount < 4;
+}
+
+function deckContentRef(deckId) { return doc(db, "decks", String(deckId), "content", "data"); }
+function deckContentFrom(deck) {
+  return { cards: Array.isArray(deck.cards) ? deck.cards : [], territoryCards: Array.isArray(deck.territoryCards) ? deck.territoryCards : [], reserveCards: Array.isArray(deck.reserveCards) ? deck.reserveCards : [], considerationCards: Array.isArray(deck.considerationCards) ? deck.considerationCards : [] };
+}
+function deckSummary(data) {
+  const main = Array.isArray(data.cards) ? data.cards : [];
+  const territory = Array.isArray(data.territoryCards) ? data.territoryCards : [];
+  const visible = [...main, ...territory];
+  const total = cards => cards.reduce((sum, card) => sum + Math.max(1, Number(card?.quantity) || 1), 0);
+  return { ...data, totalCardCount: Number.isFinite(Number(data.totalCardCount)) ? Number(data.totalCardCount) : total(main) + total(territory), cardTypeCount: Number.isFinite(Number(data.cardTypeCount)) ? Number(data.cardTypeCount) : visible.length, coverItemId: typeof data.coverItemId === "string" ? data.coverItemId : String(visible.find(card => card?.itemId)?.itemId || "") };
+}
+function deckSummaryFields(deck) {
+  const content = deckContentFrom(deck);
+  const visible = [...content.cards, ...content.territoryCards];
+  const total = cards => cards.reduce((sum, card) => sum + Math.max(1, Number(card?.quantity) || 1), 0);
+  return { contentVersion: 2, totalCardCount: total(content.cards) + total(content.territoryCards), cardTypeCount: visible.length, coverItemId: String(visible.find(card => card?.itemId)?.itemId || "") };
+}
+async function readDeckWithContent(deckId, snapshot) {
+  if (!snapshot?.exists()) return null;
+  const metadata = snapshot.data();
+  const contentSnapshot = await getDoc(deckContentRef(deckId));
+  const content = contentSnapshot.exists() ? contentSnapshot.data() : metadata;
+  return deckSummary({ id: snapshot.id, ...metadata, ...content });
+}
+async function writeDeckContent(deckId, nextDeck, metadataChanges = {}) {
+  const content = deckContentFrom(nextDeck);
+  const batch = writeBatch(db);
+  batch.set(deckContentRef(deckId), content);
+  batch.update(doc(db, "decks", deckId), { ...metadataChanges, ...deckSummaryFields(nextDeck), cards: deleteField(), territoryCards: deleteField(), reserveCards: deleteField(), considerationCards: deleteField(), updatedAt: serverTimestamp() });
+  await batch.commit();
+  invalidatePublicDeckCache();
+  return { ...nextDeck, ...content, ...metadataChanges, ...deckSummaryFields(nextDeck) };
+}
+async function createSplitDeck(data, contentData = {}) {
+  const ref = doc(collection(db, "decks"));
+  const content = deckContentFrom(contentData);
+  const batch = writeBatch(db);
+  batch.set(ref, { ...data, ...deckSummaryFields(content), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  batch.set(deckContentRef(ref.id), content);
+  await batch.commit();
+  invalidatePublicDeckCache();
+  return ref;
 }
 
 function setStatus(elementId, message) {
