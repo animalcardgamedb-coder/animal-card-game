@@ -943,7 +943,10 @@ window.animalDeckApp = {
   },
   async deleteCurrent() {
     if (!signedInUser || !selectedDeckId) throw new Error("先にデッキを選択してください。");
-    await deleteDoc(doc(db, "decks", selectedDeckId));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "decks", selectedDeckId));
+    batch.delete(deckContentRef(selectedDeckId));
+    await batch.commit();
     invalidatePublicDeckCache();
     selectedDeckId = "";
     selectedDeck = null;
