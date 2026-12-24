@@ -360,15 +360,12 @@ byId("create-deck-button")?.addEventListener("click", async () => {
     return;
   }
   try {
-    const deckRef = await addDoc(collection(db, "decks"), {
+    const deckRef = await createSplitDeck({
       ownerUid: signedInUser.uid,
       ownerName: String(signedInUser.displayName || "プレイヤー").slice(0, 50),
       name,
-      isPublic: false,
-      cards: [],
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+      isPublic: false
+    }, { cards: [] });
     invalidatePublicDeckCache();
     byId("new-deck-name").value = "";
     selectedDeckId = deckRef.id;
@@ -397,7 +394,7 @@ async function loadSelectedDeck(deckId) {
       throw new Error("permission-denied");
     }
     selectedDeckId = snapshot.id;
-    selectedDeck = snapshot.data();
+    selectedDeck = await readDeckWithContent(snapshot.id, snapshot);
     byId("selected-deck-name").value = selectedDeck.name || "";
     byId("selected-deck-visibility").value = selectedDeck.isPublic ? "public" : "private";
     byId("selected-deck-editor").hidden = false;
@@ -454,12 +451,7 @@ function updateAddCardButton() {
 
 async function saveDeckCards(cards, successMessage) {
   try {
-    await updateDoc(doc(db, "decks", selectedDeckId), {
-      cards,
-      updatedAt: serverTimestamp()
-    });
-    invalidatePublicDeckCache();
-    selectedDeck.cards = cards;
+    selectedDeck = await writeDeckContent(selectedDeckId, { ...selectedDeck, cards });
     renderOwnedDeckCards();
     setStatus("deck-status", successMessage);
   } catch (error) {
