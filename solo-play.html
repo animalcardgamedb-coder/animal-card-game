@@ -1,25 +1,23 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>1人回し | ACG DeckMaker</title>
-<link rel="stylesheet" href="css/solo-play.css?v=2">
-</head><body>
+<title>1人回し | ACG DeckMaker</title><link rel="stylesheet" href="css/solo-play.css?v=3"></head>
+<body>
 <header class="solo-header"><strong>ACG DeckMaker <span>SOLO PLAY</span></strong><div class="header-tools"><button id="share-toggle" type="button">手札を隠す</button><button id="save-state" type="button">盤面を保存</button><button id="restore-state" type="button">盤面を復元</button><button id="clear-board" type="button">盤面を初期化</button></div></header>
 <main>
-<section class="setup"><label>デッキ <select id="deck-select"><option value="">ログインしてデッキを選択</option></select></label><button id="login" type="button">Googleでログイン</button><button id="load-deck" type="button" disabled>このデッキで開始</button><span id="status" role="status">デッキを選択してください。</span></section>
+<section class="setup"><label>デッキ <select id="deck-select"><option value="">ログインしてデッキを選択</option></select></label><button id="login" type="button">Googleでログイン</button><button id="load-deck" type="button" disabled>このデッキで開始</button><span id="status" role="status">カード情報を読み込んでいます。</span></section>
 <section class="board-wrap"><div id="board" class="board" aria-label="練習用フィールド">
-<div class="zone life-zone" data-zone="life"><h2>ライフ</h2><div class="counter"><button data-counter="-1" aria-label="ライフを減らす">−</button><output id="life-value">20</output><button data-counter="1" aria-label="ライフを増やす">＋</button></div></div>
-<div class="zone battle-zone" data-zone="battle"><h2>戦場</h2><div class="card-space"></div></div>
-<div class="zone exile-zone" data-zone="exile"><h2>除外</h2><div class="subzone" data-zone="exile-face"><h3>表側除外</h3><div class="card-space"></div></div><div class="subzone hidden-exile" data-zone="exile-hidden"><h3>裏側除外</h3><div class="card-space"></div></div></div>
-<div class="zone pile-zone" data-zone="pile"><h2>パイル</h2><div class="card-space"></div></div>
-<div class="zone deck-zone" data-zone="deck"><h2>デッキ</h2><div class="stack-count">0枚</div><div class="card-space"></div></div>
-<div class="zone territory-deck-zone" data-zone="territoryDeck"><h2>領土デッキ</h2><div class="stack-count">0枚</div><div class="card-space"></div></div>
-<div class="zone territory-zone" data-zone="territory"><h2>領地</h2><div class="card-space"></div></div>
-<div class="zone grave-zone" data-zone="grave"><h2>墓地</h2><div class="card-space"></div></div>
+<div class="zone life-zone" data-zone="life"><div class="zone-heading"><h2>ライフ</h2></div><div class="counter"><button data-counter="-1" aria-label="ライフを減らす">−</button><output id="life-value">20</output><button data-counter="1" aria-label="ライフを増やす">＋</button></div></div>
+<div class="zone battle-zone" data-zone="battle"><div class="zone-heading"><h2>戦場</h2></div><div class="card-space"></div></div>
+<div class="zone exile-zone" data-zone="exile"><div class="zone-heading"><h2>除外</h2></div><div class="exile-piles"><section class="subzone" data-zone="exile-face"><h3>表側除外</h3><div class="card-space"></div></section><section class="subzone" data-zone="exile-hidden"><h3>裏側除外</h3><div class="card-space"></div></section></div></div>
+<div class="zone pile-zone" data-zone="pile"><div class="zone-heading"><h2>パイル</h2></div><div class="card-space"></div></div>
+<div class="zone deck-zone" data-zone="deck"><div class="zone-heading"><h2>デッキ</h2><span data-count-for="deck">0枚</span><button id="shuffle-deck" type="button" class="shuffle-button">シャッフル</button></div><div class="card-space"></div></div>
+<div class="zone territory-deck-zone" data-zone="territoryDeck"><div class="zone-heading"><h2>領土デッキ</h2><span data-count-for="territoryDeck">0枚</span><button id="shuffle-territory" type="button" class="shuffle-button">シャッフル</button></div><div class="card-space"></div></div>
+<div class="zone territory-zone" data-zone="territory"><div class="zone-heading"><h2>領地</h2></div><div class="card-space"></div></div>
+<div class="zone grave-zone" data-zone="grave"><div class="zone-heading"><h2>墓地</h2></div><div class="card-space"></div></div>
 </div></section>
 <section id="hand-panel" class="hand-panel"><div class="hand-heading"><h2>手札</h2><span id="hand-count">0枚</span><button id="hand-draw" type="button">デッキから1枚引く</button><button id="add-token" type="button">トークンを作成</button></div><div class="hand-cards card-space" data-zone="hand"></div></section>
 <section class="card-tools"><h2>カードを追加</h2><input id="card-search" type="search" placeholder="カード名で検索"><div id="card-results"></div></section>
 </main>
-<dialog id="card-detail"><button id="detail-close" type="button">閉じる</button><div id="detail-content"></div></dialog>
+<dialog id="card-detail"><div class="dialog-heading"><h2>カード詳細</h2><button id="detail-close" type="button">閉じる</button></div><div id="detail-content"></div></dialog>
 <dialog id="stack-detail"><div class="dialog-heading"><h2 id="stack-title">カード一覧</h2><button id="stack-close" type="button">閉じる</button></div><div id="stack-items"></div></dialog>
-<script type="module" src="js/solo-play.js?v=2"></script>
-</body></html>
+<script type="module" src="js/solo-play.js?v=3"></script></body></html>
