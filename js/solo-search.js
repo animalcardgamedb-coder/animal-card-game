@@ -297,10 +297,7 @@ function createMultiFilter(
       checkbox.value =
         value;
 
-      checkbox.addEventListener(
-        "change",
-        soloCopiedSearchCards
-      );
+      checkbox.addEventListener("change",()=>window.dispatchEvent(new Event("solo-search-change")));
 
       label.appendChild(
         checkbox
