@@ -135,7 +135,7 @@ function makeCardFace(item,faceUp){if(!faceUp){const back=document.createElement
 function makeCard(c){const el=document.createElement("div");el.setAttribute("role","button");el.setAttribute("tabindex","0");el.setAttribute("aria-label",(c.name||"カード")+"の詳細を開く");el.className="solo-card"+(c.rotation%180?" landscape":"")+(c.isToken?" token-card":"");el.dataset.uid=c.uid;el.draggable=true;if(c.isToken){const n=document.createElement("strong");n.className="token-name";n.textContent=c.tokenName||c.name||"トークン";const stats=document.createElement("div");stats.className="token-stats";[["条件",c.tokenCondition],["ATK",c.tokenAtk],["DFN",c.tokenDfn]].forEach(([k,v])=>{const p=document.createElement("div");p.textContent=k+"："+(v||"—");stats.append(p)});el.append(n,stats)}else el.append(makeCardFace(c.cardData||byItemId(c.itemId),c.faceUp));const tools=document.createElement("div");tools.className="card-quick-tools";const flip=document.createElement("button");flip.type="button";flip.textContent="表裏";flip.title="表裏を切り替え";flip.addEventListener("click",e=>{e.stopPropagation();flipCard(c)});const rotate=document.createElement("button");rotate.type="button";rotate.textContent="↻";rotate.title="90度回転";rotate.addEventListener("click",e=>{e.stopPropagation();rotateCard(c,90)});tools.append(flip,rotate);el.append(tools);el.addEventListener("dragstart",e=>{state.dragUid=c.uid;e.dataTransfer.setData("text/plain",c.uid);e.dataTransfer.effectAllowed="move";el.classList.add("dragging");const preview=el.cloneNode(true);preview.classList.remove("dragging");preview.style.width="90px";preview.style.position="absolute";preview.style.top="-1000px";document.body.append(preview);e.dataTransfer.setDragImage(preview,45,63);setTimeout(()=>preview.remove(),0)});el.addEventListener("dragend",()=>{state.dragUid=null;el.classList.remove("dragging")});el.addEventListener("dragover",e=>{if(state.dragUid&&state.dragUid!==c.uid)e.preventDefault()});el.addEventListener("drop",e=>{if(!state.dragUid||state.dragUid===c.uid)return;e.preventDefault();e.stopPropagation();moveBefore(state.dragUid,c.uid)});el.addEventListener("pointerdown",e=>pointerDown(e,c,el));el.addEventListener("click",e=>{if(state.suppressCardClick){state.suppressCardClick=false;return}if(e.target.closest(".card-quick-tools"))return;openDetail(c)});el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openDetail(c)}});el.addEventListener("contextmenu",e=>{e.preventDefault();rotateCard(c,90)});return el}
 function makeStack(z,list){const top=list[list.length-1],button=document.createElement("button");button.type="button";button.className="stack-display"+(top.rotation%180?" landscape":"");button.dataset.stack=z;button.draggable=true;button.setAttribute("aria-label",zoneLabels[z]+" "+list.length+"枚。一番上のカードをドラッグして移動");button.append(makeCardFace(top.cardData||byItemId(top.itemId),!hiddenZones.has(z)));const count=document.createElement("span");count.className="stack-badge";count.textContent=list.length+"枚";button.append(count);button.addEventListener("click",()=>{if(z==="pile")openDetail(top);else openStack(z)});button.addEventListener("pointerdown",e=>{const c=topCard(z);if(c)pointerDown(e,c,button)});button.addEventListener("dragstart",e=>{const card=topCard(z);if(!card){e.preventDefault();return}state.dragUid=card.uid;e.dataTransfer.setData("text/plain",card.uid);e.dataTransfer.effectAllowed="move"});button.addEventListener("dragend",()=>{state.dragUid=null});button.addEventListener("dragover",e=>{e.preventDefault();button.classList.add("drag-over")});button.addEventListener("dragleave",()=>button.classList.remove("drag-over"));button.addEventListener("drop",e=>{button.classList.remove("drag-over");dropOnStack(e,z)});return button}
 function moveCard(uid,z,position){const c=state.instances.find(x=>x.uid===uid);if(!c||!zones.includes(z))return;const previousZone=c.zone;if(z==="deck"&&position!=="top"&&position!=="bottom"&&position!=="shuffle"){state.pendingDeckReturn={uid,z};$("deck-position-dialog").showModal();return}c.zone=z;if(z==="deck"){const list=inZone("deck").filter(x=>x.uid!==uid);const edge=position==="bottom"?Math.min(0,...list.map(x=>Number(x.order)||0))-1:Math.max(0,...list.map(x=>Number(x.order)||0))+1;c.order=edge}else c.order=Date.now()+Math.random();if(hiddenZones.has(z))c.faceUp=false;else if((z==="territory"&&previousZone==="territoryDeck")||z==="grave"||z==="exile-face"||z==="pile")c.faceUp=true;state.dragUid=null;renderBoard();if(z==="deck"&&position==="shuffle")shuffleZone("deck")}
-function moveBefore(uid,targetUid){const moving=state.instances.find(x=>x.uid===uid),target=state.instances.find(x=>x.uid===targetUid);if(!moving||!target||moving===target)return;moving.zone=target.zone;const list=inZone(target.zone).filter(c=>c.uid!==uid);const index=list.findIndex(c=>c.uid===targetUid);list.splice(Math.max(0,index),0,moving);list.forEach((c,i)=>c.order=i+1);state.dragUid=null;renderBoard()}
+function moveBefore(uid,targetUid){const moving=state.instances.find(x=>x.uid===uid),target=state.instances.find(x=>x.uid===targetUid);if(!moving||!target||moving===target)return;const previousZone=moving.zone;moving.zone=target.zone;if(target.zone==="territory"&&previousZone==="territoryDeck")moving.faceUp=true;const list=inZone(target.zone).filter(c=>c.uid!==uid);const index=list.findIndex(c=>c.uid===targetUid);list.splice(Math.max(0,index),0,moving);list.forEach((c,i)=>c.order=i+1);state.dragUid=null;renderBoard()}
 function dropOnStack(e,z){e.preventDefault();e.stopPropagation();const uid=e.dataTransfer?.getData("text/plain")||state.dragUid;if(uid)moveCard(uid,z)}
 document.querySelectorAll("[data-zone]").forEach(root=>{root.addEventListener("dragover",e=>{if(!e.target.closest(".solo-card")){e.preventDefault();root.classList.add("drag-over")}});root.addEventListener("dragleave",e=>{if(!root.contains(e.relatedTarget))root.classList.remove("drag-over")});root.addEventListener("drop",e=>{root.classList.remove("drag-over");if(!zones.includes(root.dataset.zone)||e.target.closest(".solo-card,.stack-display"))return;e.preventDefault();e.stopPropagation();const uid=e.dataTransfer?.getData("text/plain")||state.dragUid;if(uid)moveCard(uid,root.dataset.zone)})});
 function shuffleZone(z){const list=inZone(z);for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}list.forEach((c,i)=>c.order=i+1);renderBoard();setStatus(zoneLabels[z]+"をシャッフルしました。")}
@@ -175,6 +175,7 @@ function renderSearch(){
   const root=$("card-results");
   root.replaceChildren();
   const results=window.runSoloCopiedSearch?window.runSoloCopiedSearch():[];
+  const iconView=root.classList.contains("icon-view");
   const fragment=document.createDocumentFragment();
   results.forEach(item=>{
     const button=document.createElement("button");
@@ -188,14 +189,23 @@ function renderSearch(){
     }else{
       const noImage=document.createElement("span");noImage.className="card-result-no-image";noImage.textContent="画像なし";button.append(noImage);
     }
-    const info=document.createElement("span");
-    info.className="card-result-info";
-    const title=document.createElement("strong");title.textContent=nameOf(item);
-    const meta=document.createElement("small");
-    meta.textContent=[item.card_type||item.territory_type||"",item.cost==null?"":"コスト "+item.cost,item.atk==null?"":"ATK "+item.atk,item.def==null?"":"DEF "+item.def].filter(Boolean).join(" ｜ ");
-    info.append(title,meta);
-    if(!$("card-results").classList.contains("icon-view"))button.append(info);
-    else button.append(info);
+    if(!iconView){
+      const info=document.createElement("span");
+      info.className="card-result-info";
+      const title=document.createElement("strong");title.textContent=nameOf(item);
+      const fields=[
+        ["読み",item.reading],["コスト",item.cost],["タイプ",item.card_type||item.territory_type],
+        ["種属",item.species],...(item.territory_id?[]:[["ATK",item.atk],["DEF",item.def]])
+      ].filter(([,value])=>value!==undefined&&value!==null&&String(value)!=="");
+      const detail=document.createElement("small");
+      detail.textContent=fields.map(([label,value])=>label+"："+value).join(" ｜ ");
+      const effect=document.createElement("small");
+      effect.className="card-result-effect";
+      effect.textContent=item.effect_text||"";
+      info.append(title,detail);
+      if(effect.textContent)info.append(effect);
+      button.append(info);
+    }
     button.onclick=()=>{
       const add=(position="battle")=>{
         const zone=position==="top"||position==="bottom"?"deck":"battle",list=inZone(zone);
