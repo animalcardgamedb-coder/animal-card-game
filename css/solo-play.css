@@ -152,3 +152,12 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 .stack-card-layer img,.stack-card-layer .card-back,.stack-card-layer .no-image{display:block;width:100%;height:100%;object-fit:contain;border-radius:3px;box-shadow:0 1px 3px #0005}
 .stack-display .stack-badge{position:absolute;right:-3px;bottom:-3px;z-index:20}
 @media(max-width:760px){#card-results{max-height:360px}#card-results.icon-view{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}}
+
+
+/* Give the hand the same row height as each board zone. */
+.play-area .board-wrap{flex:3 1 0;min-height:0}
+.play-area .hand-panel{flex:1 1 0;min-height:0;padding:7px}
+.play-area .hand-heading{min-height:23px;margin:0 0 5px;gap:5px}
+.play-area .hand-heading h2{font-size:clamp(11px,1vw,16px)}
+.play-area .hand-heading button{padding:3px 7px;font-size:11px;line-height:1.2}
+.play-area .hand-count-badge{min-width:3.5em;padding:3px 7px;font-size:11px}
