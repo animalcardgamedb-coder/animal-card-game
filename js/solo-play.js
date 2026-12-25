@@ -18,8 +18,59 @@ const setStatus=t=>{$("status").textContent=t};
 function requestCardPage(offset,limit){return new Promise((resolve,reject)=>{const cb="soloCardPage_"+Date.now()+"_"+Math.random().toString(36).slice(2),script=document.createElement("script");let done=false;const timer=setTimeout(()=>finish(new Error("カードデータ取得がタイムアウトしました")),30000);function finish(error,data){if(done)return;done=true;clearTimeout(timer);script.remove();try{delete window[cb]}catch{}if(error)reject(error);else resolve(data)}window[cb]=data=>finish(null,data);script.onerror=()=>finish(new Error("GASのカードデータ取得に失敗しました"));const params=new URLSearchParams({resource:"cards",offset:String(offset),limit:String(limit),prefix:cb,_:String(Date.now())});script.src=API_URL+"?"+params.toString();document.body.append(script)})}
 function normalizeTerritory(item){return {...item,territory_id:String(item.territory_id||item.card_id||item.id||""),territory_name:String(item.territory_name||item.card_name||item.name||""),territory_type:String(item.territory_type||item.card_type||item.type||"領土")}}
 function isTerritory(item){const type=String(item?.card_type||item?.territory_type||item?.type||"").trim();return Boolean(item?.territory_id)||type==="領土"}
-async function loadCardDatabase(){setStatus("カード情報・画像データを読み込み中…");const cards=[],territoryMap=new Map();let offset=0,loaded=0;for(let page=0;page<100;page++){const data=await requestCardPage(offset,50);if(!data||!Array.isArray(data.cards)||!Array.isArray(data.territories))throw Error("カードAPIの返却形式が本体アプリと異なります");for(const item of data.cards){if(isTerritory(item)){const t=normalizeTerritory(item);if(t.territory_id)territoryMap.set(t.territory_id,t)}else cards.push(item)}for(const item of data.territories){const t=normalizeTerritory(item);if(t.territory_id)territoryMap.set(t.territory_id,t)}loaded=cards.length+territoryMap.size;setStatus("カード情報読込中："+loaded+"件");const hasPaging=Object.prototype.hasOwnProperty.call(data,"nextOffset")||Object.prototype.hasOwnProperty.call(data,"totalCount")||Object.prototype.hasOwnProperty.call(data,"offset");const next=Number.isFinite(Number(data.nextOffset))?Number(data.nextOffset):null;const total=Number.isFinite(Number(data.totalCount))?Number(data.totalCount):loaded;const complete=data.complete===true||!hasPaging||(next===null&&loaded>=total);if(complete)break;if(next===null||next<=offset)throw Error("次ページ位置を確認できないため、カード情報の読み込みを中断しました（途中データは完了扱いにしません）");offset=next;if(page===99)throw Error("カードデータのページ数が想定上限を超えました")}
-state.cards=cards;state.territories=[...territoryMap.values()];state.cardMap=new Map();for(const item of cards)state.cardMap.set(itemKey(item),item);for(const item of state.territories)state.cardMap.set(itemKey(item),item);renderSearch();const withImages=[...cards,...territoryMap.values()].filter(item=>Boolean(item.image_url)).length;setStatus("カード情報 "+loaded+"件を取得（画像URLあり "+withImages+"件）。能力・タイプ等の全項目を読み込みました。")}
+function readSharedCardCache(){
+  for(const key of ["acgCardDataCache:v3","acgCardDataCache:v2"]){
+    try{
+      const cache=JSON.parse(localStorage.getItem(key)||"null");
+      const data=cache?.data;
+      if(cache?.complete===true&&Array.isArray(data?.cards)&&Array.isArray(data?.territories)){
+        return {data,savedAt:Number(cache.savedAt)||0};
+      }
+    }catch{}
+  }
+  return null;
+}
+function installCardDatabase(data,sourceLabel){
+  const cards=Array.isArray(data.cards)?data.cards:[];
+  const territoryMap=new Map();
+  for(const item of cards.filter(isTerritory)){const t=normalizeTerritory(item);if(t.territory_id)territoryMap.set(t.territory_id,t)}
+  for(const item of Array.isArray(data.territories)?data.territories:[]){const t=normalizeTerritory(item);if(t.territory_id)territoryMap.set(t.territory_id,t)}
+  state.cards=cards.filter(item=>!isTerritory(item));
+  state.territories=[...territoryMap.values()];
+  state.cardMap=new Map();
+  for(const item of state.cards)state.cardMap.set(itemKey(item),item);
+  for(const item of state.territories)state.cardMap.set(itemKey(item),item);
+  renderSearch();
+  const all=[...state.cards,...state.territories];
+  const loaded=all.length,withImages=all.filter(item=>Boolean(item.image_url)).length;
+  setStatus("カード情報 "+loaded+"件を取得（画像URLあり "+withImages+"件）。"+sourceLabel+" 能力・タイプ等の全項目を読み込みました。");
+}
+async function loadCardDatabase(){
+  setStatus("デッキビルダー共通のカードデータを確認中…");
+  const cached=readSharedCardCache();
+  if(cached){
+    installCardDatabase(cached.data,"デッキビルダー共通キャッシュを使用。");
+    return;
+  }
+  setStatus("共通キャッシュがないため、カードデータを取得中…");
+  const cards=[],territoryMap=new Map();let offset=0;
+  for(let page=0;page<100;page++){
+    const data=await requestCardPage(offset,50);
+    if(!data||!Array.isArray(data.cards)||!Array.isArray(data.territories))throw Error("カードAPIの返却形式が本体アプリと異なります");
+    for(const item of data.cards){if(isTerritory(item)){const t=normalizeTerritory(item);if(t.territory_id)territoryMap.set(t.territory_id,t)}else cards.push(item)}
+    for(const item of data.territories){const t=normalizeTerritory(item);if(t.territory_id)territoryMap.set(t.territory_id,t)}
+    const loaded=cards.length+territoryMap.size;setStatus("カード情報読込中："+loaded+"件");
+    const hasPaging=Object.prototype.hasOwnProperty.call(data,"nextOffset")||Object.prototype.hasOwnProperty.call(data,"totalCount")||Object.prototype.hasOwnProperty.call(data,"offset");
+    const next=Number.isFinite(Number(data.nextOffset))?Number(data.nextOffset):null;
+    const total=Number.isFinite(Number(data.totalCount))?Number(data.totalCount):loaded;
+    const complete=data.complete===true||!hasPaging||(next===null&&loaded>=total);
+    if(complete)break;
+    if(next===null||next<=offset)throw Error("次ページ位置を確認できないため、カード情報の読み込みを中断しました（途中データは完了扱いにしません）");
+    offset=next;
+    if(page===99)throw Error("カードデータのページ数が想定上限を超えました");
+  }
+  installCardDatabase({cards,territories:[...territoryMap.values()]},"GASから直接取得。");
+}
 async function loadDeckList(){const select=$("deck-select");select.replaceChildren(new Option("デッキを選択してください",""));const snap=await getDocs(query(collection(db,"decks"),where("ownerUid","==",state.user.uid)));snap.forEach(d=>select.add(new Option(d.data().name||"名前のないデッキ",d.id)));setStatus("所有デッキ "+snap.size+"件を取得しました。")}
 $("login").addEventListener("click",()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>setStatus("ログイン失敗："+e.message)));
 onAuthStateChanged(auth,async user=>{state.user=user;$("login").hidden=!!user;if(user)try{await loadDeckList()}catch(e){setStatus("デッキ一覧の取得に失敗："+e.message)}else setStatus("Googleログイン後、所有デッキを選択できます。")});
