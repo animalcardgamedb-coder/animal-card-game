@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>1人回し | ACG DeckMaker</title><link rel="stylesheet" href="css/solo-play.css?v=5"></head>
 <body>
-<header class="solo-header"><strong>ACG DeckMaker <span>SOLO PLAY</span></strong><div class="header-tools"><button id="share-toggle" type="button">手札を隠す</button><button id="save-state" type="button">盤面を保存</button><button id="restore-state" type="button">盤面を復元</button><button id="clear-board" type="button">盤面を初期化</button></div></header>
+<header id="app-header" class="solo-header"><div class="app-brand" aria-label="ANIMALCARDGAME DeckBuilder"><span>ANIMALCARDGAME</span><small>DeckBuilder</small><small class="fan-site-tag">非公式ファンサイト</small></div><div class="header-tools"><button id="share-toggle" type="button">手札を隠す</button><button id="save-state" type="button">盤面を保存</button><button id="restore-state" type="button">盤面を復元</button><button id="clear-board" type="button">盤面を初期化</button></div></header>
 <main>
 <section class="setup"><label>デッキ <select id="deck-select"><option value="">ログインしてデッキを選択</option></select></label><button id="login" type="button">Googleでログイン</button><button id="load-deck" type="button" disabled>このデッキで開始</button><span id="status" role="status">カード情報を読み込んでいます。</span></section>
 <section class="play-area" aria-label="盤面と手札"><div class="board-wrap"><div id="board" class="board" aria-label="練習用フィールド">
@@ -30,6 +30,7 @@
 <div class="filter"><strong>カード：効果分類</strong><label>複数選択時 <select id="solo-effect-match"><option value="or">OR（いずれか）</option><option value="and">AND（すべて）</option></select></label><div id="solo-card-effect-filter" class="multi-select"></div></div>
 <div class="filter"><strong>領地：効果分類</strong><div id="solo-territory-effect-filter" class="multi-select"></div></div><div class="filter"><strong>ユーザータグ</strong><div id="solo-user-tag-filter" class="multi-select"></div></div>
 </div><div class="feature-actions"><button id="solo-filter-reset" type="button">検索条件をリセット</button><button id="solo-filter-apply" type="button">この条件で検索</button></div></dialog>
+<dialog id="deck-position-dialog"><div class="dialog-heading"><h2>デッキに戻す位置</h2><button id="deck-position-cancel" type="button">キャンセル</button></div><p>カードをデッキのどちらに戻しますか？</p><div class="deck-position-actions"><button id="deck-position-top" type="button">デッキトップ</button><button id="deck-position-bottom" type="button">デッキボトム</button></div></dialog>
 <dialog id="card-detail"><div class="dialog-heading"><h2>カード詳細</h2><button id="detail-close" type="button">閉じる</button></div><div id="detail-content"></div></dialog>
 <dialog id="stack-detail"><div class="dialog-heading"><h2 id="stack-title">カード一覧</h2><button id="stack-close" type="button">閉じる</button></div><div id="stack-items"></div></dialog>
 <script type="module" src="js/solo-play.js?v=5"></script></body></html>
