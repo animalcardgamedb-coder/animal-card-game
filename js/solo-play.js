@@ -84,7 +84,24 @@ function zoneSpace(z){return zoneRoot(z)?.querySelector(".card-space")||zoneRoot
 function inZone(z){return state.instances.filter(c=>c.zone===z).sort((a,b)=>a.order-b.order)}
 function topCard(z){const list=inZone(z);return list[list.length-1]||null}
 function fitCardSpace(space,list){
-  if(!space||!list.length||stackedZones.has(list[0]?.zone)){if(space&&list[0]?.zone==="battle")space.dataset.fitColumns="2";return;}
+  if(!space)return;
+  if(list[0]?.zone==="battle"){
+    if(!list.length){space.style.removeProperty("--fit-card-h");space.style.removeProperty("--fit-card-gap");space.dataset.fitColumns="0";return;}
+    const style=getComputedStyle(space);
+    const gap=Math.max(0,parseFloat(style.columnGap)||parseFloat(style.gap)||4);
+    const width=Math.max(0,space.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0));
+    const height=Math.max(0,space.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
+    if(!width||!height)return;
+    const rows=2;
+    const columns=Math.ceil(list.length/rows);
+    const ratio=63/88;
+    const cardHeight=Math.min((height-gap)/rows,(width-gap*Math.max(0,columns-1))/(columns*ratio));
+    space.style.setProperty("--fit-card-h",Math.max(1,cardHeight)+"px");
+    space.style.setProperty("--fit-card-gap",gap+"px");
+    space.dataset.fitColumns=String(columns);
+    return;
+  }
+  if(!list.length||stackedZones.has(list[0]?.zone))return;
   const style=getComputedStyle(space);
   const gap=Math.max(0,parseFloat(style.columnGap)||parseFloat(style.gap)||4);
   const width=Math.max(0,space.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0));
