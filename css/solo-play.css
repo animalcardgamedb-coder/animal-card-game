@@ -87,3 +87,20 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 
 
 #search-modal{display:none;position:fixed;z-index:2500;inset:0;overflow-y:auto;box-sizing:border-box;padding:24px 14px;background:#0009}#search-modal-content{position:relative;width:min(760px,100%);margin:0 auto;padding:24px;background:#fff;border-radius:10px;box-shadow:0 20px 70px #0004;color:#222}#search-close-button{position:absolute;right:12px;top:8px;border:0;background:none;font-size:28px}#search-modal .filter{margin:12px 0;border:1px solid #ddd;border-radius:6px}#search-modal .multi-select{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px}#search-modal .multi-select label{padding:6px 9px;border:1px solid #ddd;border-radius:5px;background:#fff}#search-modal .filter-mode-control{display:block;padding:8px 12px;font-size:12px}#search-modal select,#search-modal input[type=number]{padding:7px;border:1px solid #ccc;border-radius:5px}#search-modal #reset-button{margin-top:12px;padding:9px 14px;border:1px solid #aaa;border-radius:6px;background:#fff}
+
+
+/* Keep every card visible: zones and hand never scroll internally. */
+.card-space,.hand-cards{overflow:hidden!important;min-height:0;align-content:flex-start;gap:var(--fit-card-gap,4px)}
+.zone .card-space,.hand-cards{--fit-card-h:72px}
+.zone .card-space .solo-card,.hand-cards .solo-card{
+  height:var(--fit-card-h);
+  width:calc(var(--fit-card-h) * .715909);
+  max-width:none;
+  aspect-ratio:auto;
+  flex:0 0 auto;
+}
+.zone .card-space .solo-card.landscape,.hand-cards .solo-card.landscape{
+  height:calc(var(--fit-card-h) * .715909);
+  width:var(--fit-card-h);
+}
+.zone .card-space.dense,.zone .card-space.very-dense,.hand-cards.dense,.hand-cards.very-dense{--card-w:unset}
