@@ -104,3 +104,33 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
   width:var(--fit-card-h);
 }
 .zone .card-space.dense,.zone .card-space.very-dense,.hand-cards.dense,.hand-cards.very-dense{--card-w:unset}
+
+/* Search panel follows DeckBuilder's vertical list / icon card presentation. */
+.card-tools{overflow:visible}
+.card-result-count{display:inline-flex;margin-left:8px;color:#666;font-size:12px}
+#card-results{display:flex;flex-direction:column;flex-wrap:nowrap;gap:7px;max-height:420px;overflow-y:auto;overflow-x:hidden;padding:2px}
+#card-results .card-result{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;width:100%;max-width:none;min-height:82px;gap:12px;padding:7px;text-align:left;overflow:hidden}
+#card-results .card-result img,#card-results .card-result-no-image{display:block;flex:0 0 58px;width:58px;height:81px;aspect-ratio:63/88;object-fit:contain;background:#eee;border-radius:3px}
+#card-results .card-result-info{display:flex;min-width:0;flex-direction:column;gap:5px;white-space:normal}
+#card-results .card-result-info strong{font-size:13px;overflow-wrap:anywhere}
+#card-results .card-result-info small{font-size:11px;color:#666;white-space:normal}
+#card-results.icon-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));align-content:start;overflow-y:auto;overflow-x:hidden}
+#card-results.icon-view .card-result{width:100%;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:5px}
+#card-results.icon-view .card-result img,#card-results.icon-view .card-result-no-image{width:100%;height:auto;max-width:120px;aspect-ratio:63/88;flex:0 0 auto;object-fit:contain}
+#card-results.icon-view .card-result-info{width:100%;text-align:center}
+#card-results.icon-view .card-result-info small{display:none}
+#card-results.icon-view .card-result-info strong{font-size:11px}
+#search-modal .filter{display:block;margin:10px 0;padding:0;border:1px solid #ddd;border-radius:7px;overflow:hidden}
+#search-modal .filter>summary{display:flex;align-items:center;min-height:40px;padding:9px 12px;font-weight:700;cursor:pointer;list-style:none;background:#f5f5f3}
+#search-modal .filter>summary::-webkit-details-marker{display:none}
+#search-modal .filter>summary::after{content:"＋";margin-left:auto;color:#555}
+#search-modal .filter[open]>summary::after{content:"−"}
+#search-modal .filter>.multi-select,#search-modal .filter>.number-filter,#search-modal .filter>.filter-mode-control{padding:9px 12px}
+#search-modal .filter>.multi-select{max-height:180px;overflow-y:auto;overflow-x:hidden}
+#search-modal .filter>.filter-mode-control{display:block}
+#search-modal .filter-title{display:none}
+#card-results .card-result{touch-action:pan-y}
+#card-results .card-result:focus-visible{outline:2px solid #2874d0;outline-offset:2px}
+.battle-zone .card-space{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;justify-items:center;gap:var(--fit-card-gap,4px)}
+.battle-zone .card-space .solo-card{justify-self:center}
+@media(max-width:760px){#card-results{max-height:360px}#card-results.icon-view{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}}
