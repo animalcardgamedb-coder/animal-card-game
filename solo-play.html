@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>1人回し | ACG DeckMaker</title>
-<link rel="stylesheet" href="css/solo-play.css?v=1">
+<link rel="stylesheet" href="css/solo-play.css?v=2">
 </head><body>
 <header class="solo-header"><strong>ACG DeckMaker <span>SOLO PLAY</span></strong><div class="header-tools"><button id="share-toggle" type="button">手札を隠す</button><button id="save-state" type="button">盤面を保存</button><button id="restore-state" type="button">盤面を復元</button><button id="clear-board" type="button">盤面を初期化</button></div></header>
 <main>
@@ -16,9 +16,10 @@
 <div class="zone territory-zone" data-zone="territory"><h2>領地</h2><div class="card-space"></div></div>
 <div class="zone grave-zone" data-zone="grave"><h2>墓地</h2><div class="card-space"></div></div>
 </div></section>
-<section id="hand-panel" class="hand-panel"><div class="hand-heading"><h2>手札</h2><span id="hand-count">0枚</span><button id="hand-draw" type="button">デッキから1枚移動</button></div><div class="hand-cards card-space" data-zone="hand"></div></section>
+<section id="hand-panel" class="hand-panel"><div class="hand-heading"><h2>手札</h2><span id="hand-count">0枚</span><button id="hand-draw" type="button">デッキから1枚引く</button></div><div class="hand-cards card-space" data-zone="hand"></div></section>
 <section class="card-tools"><h2>カードを追加</h2><input id="card-search" type="search" placeholder="カード名で検索"><div id="card-results"></div></section>
 </main>
 <dialog id="card-detail"><button id="detail-close" type="button">閉じる</button><div id="detail-content"></div></dialog>
-<script type="module" src="js/solo-play.js?v=1"></script>
+<dialog id="stack-detail"><div class="dialog-heading"><h2 id="stack-title">カード一覧</h2><button id="stack-close" type="button">閉じる</button></div><div id="stack-items"></div></dialog>
+<script type="module" src="js/solo-play.js?v=2"></script>
 </body></html>
