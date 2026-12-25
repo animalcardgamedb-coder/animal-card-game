@@ -64,3 +64,20 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 #solo-search-open{flex:0 0 auto}#solo-search-modal{width:min(760px,94vw);max-height:85vh;overflow:auto;border:0;border-radius:12px;padding:18px;box-shadow:0 12px 48px #0004}#solo-search-modal::backdrop{background:#0007}.solo-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.solo-filter-grid .filter{min-width:0;padding:10px;border:1px solid #ddd;border-radius:8px}.solo-filter-grid .filter>strong{display:block;margin-bottom:8px}.solo-filter-grid .multi-select{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}.solo-filter-grid .multi-select label{display:flex;align-items:center;gap:4px;font-size:13px}.solo-filter-grid .number-filter{display:flex;gap:6px}.solo-filter-grid .number-filter input{width:90px}.solo-filter-grid select,.solo-filter-grid input{max-width:100%}.solo-filter-grid .filter>label{font-size:12px}@media(max-width:600px){.solo-filter-grid{grid-template-columns:1fr}}
 
 .solo-search-results{display:flex;flex-direction:column;gap:6px}.solo-search-results.icon-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.solo-search-results .card-result{display:flex;align-items:center;gap:10px;text-align:left}.solo-search-results.icon-view .card-result{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:7px}.solo-search-results.icon-view .card-result img{width:100%;max-width:110px;height:auto;aspect-ratio:63/88;object-fit:contain}
+
+/* DeckBuilder-aligned brand header and full-height zone cards */
+.solo-header{max-width:none;width:100%;min-height:58px;padding:8px max(12px,calc((100vw - 1920px)/2));background:#171717;color:#fff}
+.solo-header .app-brand{display:flex;align-items:baseline;gap:7px;color:#fff;font-weight:800;letter-spacing:.03em;font-size:16px;white-space:nowrap}
+.solo-header .app-brand small{font-size:11px;font-weight:600;letter-spacing:.02em;color:#ddd}
+.solo-header .app-brand .fan-site-tag{font-size:10px;color:#aaa;margin-left:5px}
+.zone:not(.battle-zone){height:100%;min-height:0}
+.zone .card-space{--card-h:min(26vh,100%);--card-w:calc(var(--card-h) * .715);align-items:flex-start;gap:5px}
+.zone .solo-card{height:var(--card-h);width:var(--card-w);max-height:100%;}
+.zone .solo-card.landscape{height:calc(var(--card-h) * .715);width:var(--card-h)}
+.zone .card-space.dense{--card-h:min(19vh,100%)}
+.zone .card-space.very-dense{--card-h:min(14vh,100%)}
+.zone .stack-display{height:min(26vh,100%);width:auto;aspect-ratio:63/88}
+.zone .stack-display.landscape{height:min(26vh,100%);width:auto;aspect-ratio:88/63}
+.deck-position-actions{display:flex;gap:10px;justify-content:center;padding:12px}
+.deck-position-actions button{padding:10px 18px;border:1px solid #aaa;border-radius:7px;background:#f7f7f7}
+@media(max-width:760px){.solo-header{padding:8px}.solo-header .app-brand{font-size:14px}.solo-header .app-brand small{font-size:10px}.zone .card-space{--card-h:min(18vh,100%)}.zone .card-space.dense{--card-h:min(13vh,100%)}.zone .card-space.very-dense{--card-h:min(10vh,100%)}}
