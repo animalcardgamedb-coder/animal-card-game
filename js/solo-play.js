@@ -40,6 +40,7 @@ function installCardDatabase(data,sourceLabel){
   state.cardMap=new Map();
   for(const item of state.cards)state.cardMap.set(itemKey(item),item);
   for(const item of state.territories)state.cardMap.set(itemKey(item),item);
+  initSoloFilters();
   renderSearch();
   const all=[...state.cards,...state.territories];
   const loaded=all.length,withImages=all.filter(item=>Boolean(item.image_url)).length;
