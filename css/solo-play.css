@@ -81,3 +81,9 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 .deck-position-actions{display:flex;gap:10px;justify-content:center;padding:12px}
 .deck-position-actions button{padding:10px 18px;border:1px solid #aaa;border-radius:7px;background:#f7f7f7}
 @media(max-width:760px){.solo-header{padding:8px}.solo-header .app-brand{font-size:14px}.solo-header .app-brand small{font-size:10px}.zone .card-space{--card-h:min(18vh,100%)}.zone .card-space.dense{--card-h:min(13vh,100%)}.zone .card-space.very-dense{--card-h:min(10vh,100%)}}
+
+/* Standalone copy of DeckBuilder search UI */
+.search-field{flex:1;min-width:220px}#solo-search-toolbar input{width:100%;border:0;outline:0;background:transparent;padding:8px}#solo-search-toolbar select{padding:8px;border:1px solid #ccc;border-radius:6px;background:#fff}#card-results{max-height:340px}.card-result img{width:52px}
+
+
+#search-modal{display:none;position:fixed;z-index:2500;inset:0;overflow-y:auto;box-sizing:border-box;padding:24px 14px;background:#0009}#search-modal-content{position:relative;width:min(760px,100%);margin:0 auto;padding:24px;background:#fff;border-radius:10px;box-shadow:0 20px 70px #0004;color:#222}#search-close-button{position:absolute;right:12px;top:8px;border:0;background:none;font-size:28px}#search-modal .filter{margin:12px 0;border:1px solid #ddd;border-radius:6px}#search-modal .multi-select{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px}#search-modal .multi-select label{padding:6px 9px;border:1px solid #ddd;border-radius:5px;background:#fff}#search-modal .filter-mode-control{display:block;padding:8px 12px;font-size:12px}#search-modal select,#search-modal input[type=number]{padding:7px;border:1px solid #ccc;border-radius:5px}#search-modal #reset-button{margin-top:12px;padding:9px 14px;border:1px solid #aaa;border-radius:6px;background:#fff}
