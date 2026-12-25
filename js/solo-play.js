@@ -93,11 +93,14 @@ function fitCardSpace(space,list){
     const height=Math.max(0,space.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
     if(!width||!height)return;
     const rows=2;
-    const columns=Math.ceil(list.length/rows);
+    // Keep a 7-column x 2-row battlefield until it is full.
+    // Beyond 14 cards, add columns and proportionally reduce card size.
+    const columns=Math.max(7,Math.ceil(list.length/rows));
     const ratio=63/88;
     const cardHeight=Math.min((height-gap)/rows,(width-gap*Math.max(0,columns-1))/(columns*ratio));
     space.style.setProperty("--fit-card-h",Math.max(1,cardHeight)+"px");
     space.style.setProperty("--fit-card-gap",gap+"px");
+    space.style.setProperty("--fit-columns",String(columns));
     space.dataset.fitColumns=String(columns);
     return;
   }
@@ -150,7 +153,30 @@ window.addEventListener("resize",scheduleCardFit);
 function cardImage(item){return String(item?.image_url||"").trim()}
 function makeCardFace(item,faceUp){if(!faceUp){const back=document.createElement("div");back.className="card-back";back.textContent="ACG";return back}const src=cardImage(item);if(!src){const missing=document.createElement("div");missing.className="no-image";missing.textContent=nameOf(item)+"（画像なし）";return missing}const img=document.createElement("img");img.src=src;img.alt=nameOf(item);img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>{img.replaceWith(Object.assign(document.createElement("div"),{className:"no-image",textContent:nameOf(item)+"（画像読込失敗）"}))},{once:true});return img}
 function makeCard(c){const el=document.createElement("div");el.setAttribute("role","button");el.setAttribute("tabindex","0");el.setAttribute("aria-label",(c.name||"カード")+"の詳細を開く");el.className="solo-card"+(c.rotation%180?" landscape":"")+(c.isToken?" token-card":"");el.dataset.uid=c.uid;el.draggable=true;if(c.isToken){const n=document.createElement("strong");n.className="token-name";n.textContent=c.tokenName||c.name||"トークン";const stats=document.createElement("div");stats.className="token-stats";[["条件",c.tokenCondition],["ATK",c.tokenAtk],["DFN",c.tokenDfn]].forEach(([k,v])=>{const p=document.createElement("div");p.textContent=k+"："+(v||"—");stats.append(p)});el.append(n,stats)}else el.append(makeCardFace(c.cardData||byItemId(c.itemId),c.faceUp));const tools=document.createElement("div");tools.className="card-quick-tools";const flip=document.createElement("button");flip.type="button";flip.textContent="表裏";flip.title="表裏を切り替え";flip.addEventListener("click",e=>{e.stopPropagation();flipCard(c)});const rotate=document.createElement("button");rotate.type="button";rotate.textContent="↻";rotate.title="90度回転";rotate.addEventListener("click",e=>{e.stopPropagation();rotateCard(c,90)});tools.append(flip,rotate);el.append(tools);el.addEventListener("dragstart",e=>{state.dragUid=c.uid;e.dataTransfer.setData("text/plain",c.uid);e.dataTransfer.effectAllowed="move";el.classList.add("dragging");const preview=el.cloneNode(true);preview.classList.remove("dragging");preview.style.width="90px";preview.style.position="absolute";preview.style.top="-1000px";document.body.append(preview);e.dataTransfer.setDragImage(preview,45,63);setTimeout(()=>preview.remove(),0)});el.addEventListener("dragend",()=>{state.dragUid=null;el.classList.remove("dragging")});el.addEventListener("dragover",e=>{if(state.dragUid&&state.dragUid!==c.uid)e.preventDefault()});el.addEventListener("drop",e=>{if(!state.dragUid||state.dragUid===c.uid)return;e.preventDefault();e.stopPropagation();moveBefore(state.dragUid,c.uid)});el.addEventListener("pointerdown",e=>pointerDown(e,c,el));el.addEventListener("click",e=>{if(state.suppressCardClick){state.suppressCardClick=false;return}if(e.target.closest(".card-quick-tools"))return;openDetail(c)});el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openDetail(c)}});el.addEventListener("contextmenu",e=>{e.preventDefault();rotateCard(c,90)});return el}
-function makeStack(z,list){const top=list[list.length-1],button=document.createElement("button");button.type="button";button.className="stack-display"+(top.rotation%180?" landscape":"");button.dataset.stack=z;button.draggable=true;button.setAttribute("aria-label",zoneLabels[z]+" "+list.length+"枚。一番上のカードをドラッグして移動");button.append(makeCardFace(top.cardData||byItemId(top.itemId),!hiddenZones.has(z)));const count=document.createElement("span");count.className="stack-badge";count.textContent=list.length+"枚";button.append(count);button.addEventListener("click",()=>{if(z==="pile")openDetail(top);else openStack(z)});button.addEventListener("pointerdown",e=>{const c=topCard(z);if(c)pointerDown(e,c,button)});button.addEventListener("dragstart",e=>{const card=topCard(z);if(!card){e.preventDefault();return}state.dragUid=card.uid;e.dataTransfer.setData("text/plain",card.uid);e.dataTransfer.effectAllowed="move"});button.addEventListener("dragend",()=>{state.dragUid=null});button.addEventListener("dragover",e=>{e.preventDefault();button.classList.add("drag-over")});button.addEventListener("dragleave",()=>button.classList.remove("drag-over"));button.addEventListener("drop",e=>{button.classList.remove("drag-over");dropOnStack(e,z)});return button}
+function makeStack(z,list){
+  const top=list[list.length-1],button=document.createElement("button");
+  button.type="button";button.className="stack-display"+(top.rotation%180?" landscape":"");
+  button.dataset.stack=z;button.draggable=true;
+  button.setAttribute("aria-label",zoneLabels[z]+" "+list.length+"枚。一番上のカードをドラッグして移動");
+  const fan=document.createElement("span");fan.className="stack-fan";
+  const visible=list.slice(-Math.min(list.length,8));
+  visible.forEach((card,index)=>{
+    const layer=document.createElement("span");layer.className="stack-card-layer";
+    layer.style.setProperty("--stack-offset",String(index));
+    layer.append(makeCardFace(card.cardData||byItemId(card.itemId),!hiddenZones.has(z)));
+    fan.append(layer);
+  });
+  button.append(fan);
+  const count=document.createElement("span");count.className="stack-badge";count.textContent=list.length+"枚";button.append(count);
+  button.addEventListener("click",()=>{if(z==="pile")openDetail(top);else openStack(z)});
+  button.addEventListener("pointerdown",e=>{const c=topCard(z);if(c)pointerDown(e,c,button)});
+  button.addEventListener("dragstart",e=>{const card=topCard(z);if(!card){e.preventDefault();return}state.dragUid=card.uid;e.dataTransfer.setData("text/plain",card.uid);e.dataTransfer.effectAllowed="move"});
+  button.addEventListener("dragend",()=>{state.dragUid=null});
+  button.addEventListener("dragover",e=>{e.preventDefault();button.classList.add("drag-over")});
+  button.addEventListener("dragleave",()=>button.classList.remove("drag-over"));
+  button.addEventListener("drop",e=>{button.classList.remove("drag-over");dropOnStack(e,z)});
+  return button;
+}
 function moveCard(uid,z,position){const c=state.instances.find(x=>x.uid===uid);if(!c||!zones.includes(z))return;const previousZone=c.zone;if(z==="deck"&&position!=="top"&&position!=="bottom"&&position!=="shuffle"){state.pendingDeckReturn={uid,z};$("deck-position-dialog").showModal();return}c.zone=z;if(z==="deck"){const list=inZone("deck").filter(x=>x.uid!==uid);const edge=position==="bottom"?Math.min(0,...list.map(x=>Number(x.order)||0))-1:Math.max(0,...list.map(x=>Number(x.order)||0))+1;c.order=edge}else c.order=Date.now()+Math.random();if(hiddenZones.has(z))c.faceUp=false;else if((z==="territory"&&previousZone==="territoryDeck")||z==="grave"||z==="exile-face"||z==="pile")c.faceUp=true;state.dragUid=null;renderBoard();if(z==="deck"&&position==="shuffle")shuffleZone("deck")}
 function moveBefore(uid,targetUid){const moving=state.instances.find(x=>x.uid===uid),target=state.instances.find(x=>x.uid===targetUid);if(!moving||!target||moving===target)return;const previousZone=moving.zone;moving.zone=target.zone;if(target.zone==="territory"&&previousZone==="territoryDeck")moving.faceUp=true;const list=inZone(target.zone).filter(c=>c.uid!==uid);const index=list.findIndex(c=>c.uid===targetUid);list.splice(Math.max(0,index),0,moving);list.forEach((c,i)=>c.order=i+1);state.dragUid=null;renderBoard()}
 function dropOnStack(e,z){e.preventDefault();e.stopPropagation();const uid=e.dataTransfer?.getData("text/plain")||state.dragUid;if(uid)moveCard(uid,z)}
