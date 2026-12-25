@@ -83,7 +83,52 @@ function zoneRoot(z){return document.querySelector('[data-zone="'+z+'"]')}
 function zoneSpace(z){return zoneRoot(z)?.querySelector(".card-space")||zoneRoot(z)}
 function inZone(z){return state.instances.filter(c=>c.zone===z).sort((a,b)=>a.order-b.order)}
 function topCard(z){const list=inZone(z);return list[list.length-1]||null}
-function renderBoard(){for(const z of zones){const space=zoneSpace(z);if(!space)continue;space.replaceChildren();space.classList.remove("dense","very-dense");const list=inZone(z);if(stackedZones.has(z)){if(list.length)space.append(makeStack(z,list))}else list.forEach(c=>space.append(makeCard(c)));if(list.length>7)space.classList.add("dense");if(list.length>14)space.classList.add("very-dense")}document.querySelectorAll("[data-count-for]").forEach(el=>el.textContent=inZone(el.dataset.countFor).length+"枚");$("life-value").textContent=state.life;$("hand-count").textContent=inZone("hand").length+"枚"}
+function fitCardSpace(space,list){
+  if(!space||!list.length||stackedZones.has(list[0]?.zone))return;
+  const style=getComputedStyle(space);
+  const gap=Math.max(0,parseFloat(style.columnGap)||parseFloat(style.gap)||4);
+  const width=Math.max(0,space.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0));
+  const height=Math.max(0,space.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
+  if(!width||!height)return;
+  const ratio=63/88;
+  let best={height:0,columns:1,rows:list.length};
+  for(let columns=1;columns<=list.length;columns++){
+    const rows=Math.ceil(list.length/columns);
+    const h=Math.min((height-gap*Math.max(0,rows-1))/rows,(width-gap*Math.max(0,columns-1))/(columns*ratio));
+    if(h>best.height)best={height:h,columns,rows};
+  }
+  space.style.setProperty("--fit-card-h",Math.max(1,best.height)+"px");
+  space.style.setProperty("--fit-card-gap",gap+"px");
+  space.dataset.fitColumns=String(best.columns);
+}
+function fitAllCardSpaces(){
+  for(const z of zones){
+    const space=zoneSpace(z);
+    if(!space||stackedZones.has(z))continue;
+    fitCardSpace(space,inZone(z));
+  }
+}
+let fitFrame=0;
+function scheduleCardFit(){
+  cancelAnimationFrame(fitFrame);
+  fitFrame=requestAnimationFrame(()=>fitAllCardSpaces());
+}
+function renderBoard(){
+  for(const z of zones){
+    const space=zoneSpace(z);if(!space)continue;
+    space.replaceChildren();
+    const list=inZone(z);
+    if(stackedZones.has(z)){if(list.length)space.append(makeStack(z,list))}
+    else list.forEach(c=>space.append(makeCard(c)));
+  }
+  document.querySelectorAll("[data-count-for]").forEach(el=>el.textContent=inZone(el.dataset.countFor).length+"枚");
+  $("life-value").textContent=state.life;
+  $("hand-count").textContent=inZone("hand").length+"枚";
+  scheduleCardFit();
+}
+const boardResizeObserver=new ResizeObserver(scheduleCardFit);
+document.querySelectorAll(".card-space").forEach(space=>boardResizeObserver.observe(space));
+window.addEventListener("resize",scheduleCardFit);
 function cardImage(item){return String(item?.image_url||"").trim()}
 function makeCardFace(item,faceUp){if(!faceUp){const back=document.createElement("div");back.className="card-back";back.textContent="ACG";return back}const src=cardImage(item);if(!src){const missing=document.createElement("div");missing.className="no-image";missing.textContent=nameOf(item)+"（画像なし）";return missing}const img=document.createElement("img");img.src=src;img.alt=nameOf(item);img.loading="lazy";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>{img.replaceWith(Object.assign(document.createElement("div"),{className:"no-image",textContent:nameOf(item)+"（画像読込失敗）"}))},{once:true});return img}
 function makeCard(c){const el=document.createElement("div");el.className="solo-card"+(c.rotation%180?" landscape":"")+(c.isToken?" token-card":"");el.dataset.uid=c.uid;el.draggable=true;if(c.isToken){const n=document.createElement("strong");n.className="token-name";n.textContent=c.tokenName||c.name||"トークン";const stats=document.createElement("div");stats.className="token-stats";[["条件",c.tokenCondition],["ATK",c.tokenAtk],["DFN",c.tokenDfn]].forEach(([k,v])=>{const p=document.createElement("div");p.textContent=k+"："+(v||"—");stats.append(p)});el.append(n,stats)}else el.append(makeCardFace(c.cardData||byItemId(c.itemId),c.faceUp));const tools=document.createElement("div");tools.className="card-quick-tools";const flip=document.createElement("button");flip.type="button";flip.textContent="表裏";flip.title="表裏を切り替え";flip.addEventListener("click",e=>{e.stopPropagation();flipCard(c)});const rotate=document.createElement("button");rotate.type="button";rotate.textContent="↻";rotate.title="90度回転";rotate.addEventListener("click",e=>{e.stopPropagation();rotateCard(c,90)});tools.append(flip,rotate);el.append(tools);el.addEventListener("dragstart",e=>{state.dragUid=c.uid;e.dataTransfer.setData("text/plain",c.uid);e.dataTransfer.effectAllowed="move";el.classList.add("dragging");const preview=el.cloneNode(true);preview.classList.remove("dragging");preview.style.width="90px";preview.style.position="absolute";preview.style.top="-1000px";document.body.append(preview);e.dataTransfer.setDragImage(preview,45,63);setTimeout(()=>preview.remove(),0)});el.addEventListener("dragend",()=>{state.dragUid=null;el.classList.remove("dragging")});el.addEventListener("dragover",e=>{if(state.dragUid&&state.dragUid!==c.uid)e.preventDefault()});el.addEventListener("drop",e=>{if(!state.dragUid||state.dragUid===c.uid)return;e.preventDefault();e.stopPropagation();moveBefore(state.dragUid,c.uid)});el.addEventListener("pointerdown",e=>pointerDown(e,c,el));el.addEventListener("click",e=>{if(state.suppressCardClick){state.suppressCardClick=false;return}if(e.target.closest(".card-quick-tools"))return;openDetail(c)});el.addEventListener("contextmenu",e=>{e.preventDefault();rotateCard(c,90)});return el}
