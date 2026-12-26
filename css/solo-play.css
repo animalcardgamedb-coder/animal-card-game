@@ -170,7 +170,7 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 @media(max-width:760px){#quick-start{font-size:11px;padding:6px 8px}}
 
  
-/* Battlefield cards: square hitboxes are independent from the visible portrait-sized face. */
+/* Battlefield: keep a square hitbox, but use the same 90-degree face rotation as ordinary cards. */
 .battle-lane-space .solo-card.battle-hitbox{
   width:var(--fit-card-h);
   height:var(--fit-card-h);
@@ -184,16 +184,9 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
   box-shadow:none!important;
   outline:0!important;
 }
-.battle-lane-space .solo-card.battle-hitbox>.battle-card-face{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  overflow:visible;
-}
-.battle-lane-space .solo-card.battle-hitbox>.battle-card-face>img,
-.battle-lane-space .solo-card.battle-hitbox>.battle-card-face>.card-back,
-.battle-lane-space .solo-card.battle-hitbox>.battle-card-face>.no-image{
+.battle-lane-space .solo-card.battle-hitbox>img,
+.battle-lane-space .solo-card.battle-hitbox>.card-back,
+.battle-lane-space .solo-card.battle-hitbox>.no-image{
   position:absolute;
   display:block;
   width:71.6%;
@@ -202,10 +195,15 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
   max-height:none;
   left:50%;
   top:50%;
-  transform:translate(-50%,-50%) rotate(var(--battle-card-rotation,0deg));
+  transform:translate(-50%,-50%);
   transform-origin:center;
   border:0!important;
   border-radius:0;
   box-shadow:none!important;
   object-fit:contain;
+}
+.battle-lane-space .solo-card.battle-hitbox.landscape>img,
+.battle-lane-space .solo-card.battle-hitbox.landscape>.card-back,
+.battle-lane-space .solo-card.battle-hitbox.landscape>.no-image{
+  transform:translate(-50%,-50%) rotate(90deg);
 }
