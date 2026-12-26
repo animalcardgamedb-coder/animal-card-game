@@ -221,3 +221,17 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
   top:auto;
   transform:none;
 }
+
+
+/* Pile zone: keep the pile stack on the right and its tappable card list on the left. */
+.pile-zone .pile-layout{display:flex;flex-direction:row;align-items:stretch;gap:6px;width:100%;height:calc(100% - 30px);min-height:0;}
+.pile-zone .pile-card-list{display:flex;flex:1 1 55%;min-width:0;flex-direction:column;gap:3px;overflow-y:auto;overflow-x:hidden;padding:2px;}
+.pile-zone .pile-layout>.card-space{display:flex;flex:0 1 45%;min-width:0;align-items:center;justify-content:center;overflow:hidden;}
+.pile-zone .pile-layout>.card-space>.stack-display{flex:0 0 auto;max-height:100%;}
+.pile-card-item{display:flex;flex:0 0 auto;align-items:center;gap:6px;width:100%;min-width:0;padding:3px;border:1px solid #ddd;border-radius:4px;background:#fff;color:#222;text-align:left;cursor:pointer;}
+.pile-card-item img,.pile-card-no-image{display:block;flex:0 0 27px;width:27px;height:38px;object-fit:contain;background:#eee;border-radius:2px;font-size:8px;}
+.pile-card-name{min-width:0;overflow-wrap:anywhere;font-size:11px;line-height:1.25;}
+.pile-card-item:focus-visible,.stack-item-name:focus-visible{outline:2px solid #2874d0;outline-offset:1px;}
+.stack-item>img{cursor:pointer;}
+.stack-item-name{padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;}
+@media(max-width:760px){.pile-zone .pile-layout{gap:3px}.pile-zone .pile-card-list{flex-basis:58%}.pile-zone .pile-layout>.card-space{flex-basis:42%}.pile-card-item{gap:3px;padding:2px}.pile-card-item img,.pile-card-no-image{flex-basis:22px;width:22px;height:31px}.pile-card-name{font-size:9px}}
