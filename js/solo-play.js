@@ -267,4 +267,18 @@ function renderSearch(){
 foldSoloSearchFilters();$("card-search").addEventListener("input",renderSearch);$("card-sort").addEventListener("change",renderSearch);$("solo-grid-toggle").addEventListener("click",()=>{$("card-results").classList.toggle("icon-view");renderSearch()});$("solo-search-open").addEventListener("click",()=>$("search-modal").style.display="block");$("search-close-button").addEventListener("click",()=>$("search-modal").style.display="none");$("reset-button").addEventListener("click",()=>{$("search-modal").querySelectorAll("input[type=checkbox]").forEach(x=>x.checked=false);$("search-modal").querySelectorAll("select").forEach(x=>x.selectedIndex=0);$("search-modal").querySelectorAll("input[type=number]").forEach(x=>x.value="");renderSearch()});$("search-modal").addEventListener("change",e=>{if(e.target.matches("input,select"))renderSearch()});
 $("search-add-top").addEventListener("click",()=>{const fn=state.pendingSearchAdd;state.pendingSearchAdd=null;$("search-add-position").close();if(fn)fn("top")});$("search-add-bottom").addEventListener("click",()=>{const fn=state.pendingSearchAdd;state.pendingSearchAdd=null;$("search-add-position").close();if(fn)fn("bottom")});$("search-add-battle").addEventListener("click",()=>{const fn=state.pendingSearchAdd;state.pendingSearchAdd=null;$("search-add-position").close();if(fn)fn("battle")});$("search-add-cancel").addEventListener("click",()=>{state.pendingSearchAdd=null;$("search-add-position").close()});
 $("detail-close").addEventListener("click",()=> $("card-detail").close());$("stack-close").addEventListener("click",()=> $("stack-detail").close());
+
+// Close native dialogs when the user clicks their backdrop, not their contents.
+["deck-position-dialog","search-add-position","card-detail","stack-detail"].forEach(id=>{
+  const dialog=$(id);
+  if(!dialog)return;
+  dialog.addEventListener("click",event=>{
+    if(event.target===dialog)dialog.close();
+  });
+});
+
+// The card search is a custom overlay rather than a native dialog.
+$("search-modal").addEventListener("click",event=>{
+  if(event.target.id==="search-modal")$("search-modal").style.display="none";
+});
 loadCardDatabase().catch(e=>setStatus("カード情報取得失敗："+e.message));
