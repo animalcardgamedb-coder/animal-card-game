@@ -210,3 +210,14 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
   box-shadow:none!important;
   object-fit:contain;
 }
+
+
+/* The battlefield face wrapper owns rotation; prevent the legacy image rule from rotating its image again. */
+.battle-lane-space .solo-card.battle-hitbox.landscape>.battle-card-face>img,
+.battle-lane-space .solo-card.battle-hitbox.landscape>.battle-card-face>.card-back,
+.battle-lane-space .solo-card.battle-hitbox.landscape>.battle-card-face>.no-image{
+  position:static;
+  left:auto;
+  top:auto;
+  transform:none;
+}
