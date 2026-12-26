@@ -196,7 +196,6 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
   border:0!important;
   border-radius:0;
   box-shadow:none!important;
-  background:transparent!important;
   object-fit:contain;
 }
 .battle-lane-space .solo-card.battle-hitbox.landscape>img,
