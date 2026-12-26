@@ -119,7 +119,7 @@ function fitCardSpace(space,list){
   const height=Math.max(0,space.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
   if(!width||!height)return;
   const isBattleLane=space.classList.contains("battle-lane-space");
-  const ratio=isBattleLane?0.715909:63/88,columns=isBattleLane?Math.max(6,list.length):list.length;
+  const ratio=isBattleLane?1:63/88,columns=list.length;
   const h=Math.min(height,(width-gap*Math.max(0,columns-1))/(columns*ratio));
   space.style.setProperty("--fit-card-h",Math.max(1,h)+"px");space.style.setProperty("--fit-card-gap",gap+"px");
   space.style.setProperty("--fit-columns",String(columns));space.dataset.fitColumns=String(columns);
