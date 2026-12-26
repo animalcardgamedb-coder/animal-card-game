@@ -161,3 +161,10 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 .play-area .hand-heading h2{font-size:clamp(11px,1vw,16px)}
 .play-area .hand-heading button{padding:3px 7px;font-size:11px;line-height:1.2}
 .play-area .hand-count-badge{min-width:3.5em;padding:3px 7px;font-size:11px}
+
+
+/* Solo-play setup: quick shuffle and opening hand action. */
+#quick-start{border:1px solid #333;border-radius:6px;padding:7px 12px;background:#222;color:#fff;font-weight:700}
+#quick-start:hover:not(:disabled){background:#444}
+#quick-start:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){#quick-start{font-size:11px;padding:6px 8px}}

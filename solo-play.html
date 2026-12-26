@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>1人回し | ACG DeckMaker</title><link rel="stylesheet" href="css/solo-play.css?v=12"></head>
+<title>1人回し | ACG DeckMaker</title><link rel="stylesheet" href="css/solo-play.css?v=13"></head>
 <body>
 <header id="app-header" class="solo-header"><div class="app-brand" aria-label="ANIMALCARDGAME DeckBuilder"><span>ANIMALCARDGAME</span><small>DeckBuilder</small><small class="fan-site-tag">非公式ファンサイト</small></div><div class="header-tools"><button id="share-toggle" type="button">手札を隠す</button><button id="save-state" type="button">盤面を保存</button><button id="restore-state" type="button">盤面を復元</button><button id="clear-board" type="button">盤面を初期化</button></div></header>
 <main>
-<section class="setup"><label>デッキ <select id="deck-select"><option value="">ログインしてデッキを選択</option></select></label><button id="login" type="button">Googleでログイン</button><button id="load-deck" type="button" disabled>このデッキで開始</button><span id="status" role="status">カード情報を読み込んでいます。</span></section>
+<section class="setup"><label>デッキ <select id="deck-select"><option value="">ログインしてデッキを選択</option></select></label><button id="login" type="button">Googleでログイン</button><button id="load-deck" type="button" disabled>このデッキで開始</button><button id="quick-start" type="button" disabled>シャッフルして7枚引く</button><span id="status" role="status">カード情報を読み込んでいます。</span></section>
 <section class="play-area" aria-label="盤面と手札"><div class="board-wrap"><div id="board" class="board" aria-label="練習用フィールド">
 <div class="zone life-zone" data-zone="life"><div class="zone-heading"><h2>ライフ</h2></div><div class="counter"><button data-counter="-1" aria-label="ライフを減らす">−</button><output id="life-value">20</output><button data-counter="1" aria-label="ライフを増やす">＋</button></div></div>
 <div class="zone battle-zone" data-zone="battle"><div class="zone-heading"><h2>戦場</h2></div><section class="battle-lane" data-battle-row="0"><div class="battle-lane-space card-space"></div></section><section class="battle-lane" data-battle-row="1"><div class="battle-lane-space card-space"></div></section></div>
@@ -285,4 +285,4 @@
 <dialog id="search-add-position"><div class="dialog-heading"><h2>追加先を選択</h2><button id="search-add-cancel" type="button">キャンセル</button></div><div class="deck-position-actions"><button id="search-add-top" type="button">デッキトップ</button><button id="search-add-bottom" type="button">デッキボトム</button><button id="search-add-battle" type="button">戦場</button></div></dialog>
 <dialog id="card-detail"><div class="dialog-heading"><h2>カード詳細</h2><button id="detail-close" type="button">閉じる</button></div><div id="detail-content"></div></dialog>
 <dialog id="stack-detail"><div class="dialog-heading"><h2 id="stack-title">カード一覧</h2><button id="stack-close" type="button">閉じる</button></div><div id="stack-items"></div></dialog>
-<script src="js/solo-search.js?v=2"></script><script type="module" src="js/solo-play.js?v=13"></script></body></html>
+<script src="js/solo-search.js?v=2"></script><script type="module" src="js/solo-play.js?v=14"></script></body></html>
