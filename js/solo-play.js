@@ -47,6 +47,7 @@ function installCardDatabase(data,sourceLabel){
   const all=[...state.cards,...state.territories];
   const loaded=all.length,withImages=all.filter(item=>Boolean(item.image_url)).length;
   setStatus("カード情報 "+loaded+"件を取得（画像URLあり "+withImages+"件）。"+sourceLabel+" 能力・タイプ等の全項目を読み込みました。");
+  consumeTransferredDeck();
 }
 async function loadCardDatabase(){
   setStatus("デッキビルダー共通のカードデータを確認中…");
@@ -78,6 +79,33 @@ async function loadDeckList(){const select=$("deck-select");select.replaceChildr
 $("login").addEventListener("click",()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>setStatus("ログイン失敗："+e.message)));
 onAuthStateChanged(auth,async user=>{state.user=user;$("login").hidden=!!user;if(user)try{await loadDeckList()}catch(e){setStatus("デッキ一覧の取得に失敗："+e.message)}else setStatus("Googleログイン後、所有デッキを選択できます。")});
 $("deck-select").addEventListener("change",()=>{$("load-deck").disabled=!$("deck-select").value;$("quick-start").disabled=true;});
+const SOLO_TRANSFER_KEY="animalDeckBuilder.soloPlayTransfer:v1";
+function consumeTransferredDeck(){
+  const params=new URLSearchParams(window.location.search);
+  if(params.get("fromDeck")!=="1")return false;
+  let transfer=null;
+  try{
+    transfer=JSON.parse(localStorage.getItem(SOLO_TRANSFER_KEY)||"null");
+    localStorage.removeItem(SOLO_TRANSFER_KEY);
+  }catch(error){
+    setStatus("デッキ情報の受け取りに失敗しました："+error.message);
+    return false;
+  }
+  if(!transfer||transfer.version!==1||!Array.isArray(transfer.cards)||!Array.isArray(transfer.territoryCards)){
+    setStatus("受け渡されたデッキ情報が見つかりません。デッキ確認画面からもう一度移動してください。");
+    return false;
+  }
+  const unresolved=[];
+  const check=entries=>{for(const entry of entries||[]){const id=entry.itemId||entry.card_id||entry.territory_id;if(!byItemId(id))unresolved.push({id,name:entry.name})}};
+  check(transfer.cards);check(transfer.territoryCards);
+  state.instances=[...expandDeckEntries(transfer.cards,"deck"),...expandDeckEntries(transfer.territoryCards,"territoryDeck")];
+  state.selectedDeck="preview:"+(transfer.deckId||Date.now());
+  state.life=20;state.dragUid=null;$("quick-start").disabled=false;renderBoard();
+  const missing=unresolved.length?(" / カード情報未照合："+unresolved.length+"種類（"+unresolved.slice(0,4).map(x=>x.name||x.id).join("、")+"）"):"";
+  const reserveCount=(transfer.reserveCards||[]).reduce((n,entry)=>n+Math.max(1,Number(entry.quantity)||1),0);
+  setStatus("「"+(transfer.name||"デッキ")+"」を読み込みました。予備デッキは対象外です。カード情報照合 "+(state.instances.length-unresolved.length)+"/"+state.instances.length+missing+(reserveCount?"（予備デッキ "+reserveCount+"枚は現在の1人回し画面では使用しません）":""));
+  return true;
+}
 function expandDeckEntries(entries,zone){const output=[];for(const entry of Array.isArray(entries)?entries:[]){const id=String(entry.itemId||entry.card_id||entry.territory_id||"");const item=byItemId(id);const qty=Math.max(1,Math.min(200,Math.floor(Number(entry.quantity)||1)));for(let n=0;n<qty;n++){output.push({uid:crypto.randomUUID(),itemId:id,name:item?nameOf(item):(entry.name||"カード"),cardData:item?{...item}:null,imageUrl:item?.image_url||"",zone,faceUp:false,rotation:0,order:output.length})}}return output}
 $("load-deck").addEventListener("click",async()=>{try{const id=$("deck-select").value;if(!id)return;const summary=await getDoc(doc(db,"decks",id));if(!summary.exists()||summary.data().ownerUid!==state.user?.uid)throw Error("このデッキを読み込む権限がありません");const content=await getDoc(doc(db,"decks",id,"content","data"));const deck={...summary.data(),...(content.exists()?content.data():{})};const unresolved=[];const check=(entries)=>{for(const entry of entries||[]){const id=entry.itemId||entry.card_id||entry.territory_id;if(!byItemId(id))unresolved.push({id,name:entry.name})}};check(deck.cards);check(deck.territoryCards);state.instances=[...expandDeckEntries(deck.cards,"deck"),...expandDeckEntries(deck.territoryCards,"territoryDeck")];state.selectedDeck=id;state.life=20;state.dragUid=null;$("quick-start").disabled=false;renderBoard();const missing=unresolved.length?(" / カード情報未照合："+unresolved.length+"種類（"+unresolved.slice(0,4).map(x=>x.name||x.id).join("、")+"）"):"";setStatus("「"+(deck.name||"デッキ")+"」を読み込みました。予備デッキは対象外です。カード情報照合 "+(state.instances.length-unresolved.reduce((n,x)=>n+1,0))+"/"+state.instances.length+missing)}catch(e){setStatus("デッキ読込失敗："+e.message)}});
 function zoneRoot(z){return document.querySelector('[data-zone="'+z+'"]')}

@@ -2050,6 +2050,29 @@
     $("preview-view-toggle").addEventListener("click", () => { state.previewText = !state.previewText; $("preview-view-toggle").textContent = state.previewText ? "カード表示" : "文字一覧"; renderPreview(); });
     $("preview-expand-copies").addEventListener("change", renderPreview);
     $("draw-hand-button").addEventListener("click", () => { resetDraw(); setScreen("draw"); });
+    $("preview-solo-play-button").addEventListener("click", () => {
+      const deck = state.deck;
+      if (!deck) {
+        alert("デッキ情報を読み込めませんでした。デッキ確認画面を開き直してください。");
+        return;
+      }
+      const transfer = {
+        version: 1,
+        createdAt: Date.now(),
+        deckId: String(deck.id || ""),
+        name: String(deck.name || "デッキ"),
+        cards: deckCards(deck).map(card => ({ ...card })),
+        territoryCards: territoryCards(deck).map(card => ({ ...card })),
+        reserveCards: reserveCards(deck).map(card => ({ ...card }))
+      };
+      try {
+        localStorage.setItem("animalDeckBuilder.soloPlayTransfer:v1", JSON.stringify(transfer));
+        window.location.href = "solo-play.html?fromDeck=1";
+      } catch (error) {
+        alert("1人回し画面へデッキを渡せませんでした。ブラウザーの保存容量を確認してください。");
+        console.error("[1人回しデッキ受け渡し]", error);
+      }
+    });
     $("analyze-deck-button").addEventListener("click", () => setScreen("analysis"));
     $("draw-reset-button").addEventListener("click", () => { resetDraw(); renderDraw(); });
     $("draw-main-button").addEventListener("click", drawOneMain);
