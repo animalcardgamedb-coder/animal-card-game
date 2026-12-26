@@ -2049,7 +2049,6 @@
     
     $("preview-view-toggle").addEventListener("click", () => { state.previewText = !state.previewText; $("preview-view-toggle").textContent = state.previewText ? "カード表示" : "文字一覧"; renderPreview(); });
     $("preview-expand-copies").addEventListener("change", renderPreview);
-    $("draw-hand-button").addEventListener("click", () => { resetDraw(); setScreen("draw"); });
     $("preview-solo-play-button").addEventListener("click", () => {
       const deck = state.deck;
       if (!deck) {
