@@ -168,3 +168,37 @@ dialog::backdrop{background:#0008}.dialog-heading{display:flex;justify-content:s
 #quick-start:hover:not(:disabled){background:#444}
 #quick-start:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){#quick-start{font-size:11px;padding:6px 8px}}
+
+ 
+/* Battlefield cards use an invisible square interaction area, regardless of rotation. */
+.battle-lane-space .solo-card.battle-hitbox{
+  width:var(--fit-card-h);
+  height:var(--fit-card-h);
+  aspect-ratio:1;
+  max-width:none;
+  position:relative;
+  overflow:visible;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.battle-lane-space .solo-card.battle-hitbox>img,
+.battle-lane-space .solo-card.battle-hitbox>.card-back,
+.battle-lane-space .solo-card.battle-hitbox>.no-image{
+  position:absolute;
+  width:71.6%;
+  height:100%;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  border:1px solid #777;
+  border-radius:5px;
+  box-shadow:0 2px 5px #0002;
+  object-fit:contain;
+}
+.battle-lane-space .solo-card.battle-hitbox.landscape>img,
+.battle-lane-space .solo-card.battle-hitbox.landscape>.card-back,
+.battle-lane-space .solo-card.battle-hitbox.landscape>.no-image{
+  transform:translate(-50%,-50%) rotate(90deg);
+}
