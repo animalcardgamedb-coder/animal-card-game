@@ -133,14 +133,14 @@ function scheduleCardFit(){
   cancelAnimationFrame(fitFrame);
   fitFrame=requestAnimationFrame(()=>fitAllCardSpaces());
 }
-function renderBoard(){
+function renderBoard({fit=true}={}){
   for(const z of zones){
     if(z==="battle"){document.querySelectorAll(".battle-lane-space").forEach((space,row)=>{space.replaceChildren();inZone("battle").filter(c=>(Number(c.battleRow)||0)===row).forEach(c=>space.append(makeCard(c)))});continue;}
     const space=zoneSpace(z);if(!space)continue;space.replaceChildren();const list=inZone(z);
     if(stackedZones.has(z)){if(list.length)space.append(makeStack(z,list))}else list.forEach(c=>space.append(makeCard(c)));
   }
   document.querySelectorAll("[data-count-for]").forEach(el=>el.textContent=inZone(el.dataset.countFor).length+"枚");
-  $("life-value").textContent=state.life;$("hand-count").textContent=inZone("hand").length+"枚";scheduleCardFit();
+  $("life-value").textContent=state.life;$("hand-count").textContent=inZone("hand").length+"枚";if(fit)scheduleCardFit();
 }
 const boardResizeObserver=new ResizeObserver(scheduleCardFit);
 document.querySelectorAll(".card-space").forEach(space=>boardResizeObserver.observe(space));
@@ -181,7 +181,7 @@ $("shuffle-deck").addEventListener("click",()=>shuffleZone("deck"));$("shuffle-t
 function shuffleList(list){for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}list.forEach((card,index)=>card.order=index+1)}
 function quickStartDraw(){if(!state.selectedDeck)return;for(const card of state.instances){if(card.isToken)continue;const item=card.cardData||byItemId(card.itemId);const territory=idParts(card.itemId).kind==="territory"||isTerritory(item);card.zone=territory?"territoryDeck":"deck";card.faceUp=false;card.rotation=0;delete card.battleRow}shuffleList(inZone("deck"));shuffleList(inZone("territoryDeck"));let drawn=0;for(let i=0;i<7;i++){const deck=inZone("deck");const card=deck[deck.length-1];if(!card)break;card.zone="hand";card.faceUp=true;card.order=Date.now()+i;drawn++}renderBoard();setStatus("全てのカードをデッキおよび領土デッキに戻し、両方をシャッフルしてデッキから"+drawn+"枚引きました。") }
 $("quick-start").addEventListener("click",quickStartDraw);
-function rotateCard(c,deg){if(c.zone==="battle")c.rotation=c.rotation%180?0:90;else c.rotation=(c.rotation+deg+360)%360;renderBoard()}
+function rotateCard(c,deg){if(c.zone==="battle")c.rotation=c.rotation%180?0:90;else c.rotation=(c.rotation+deg+360)%360;renderBoard({fit:c.zone!=="battle"})}
 function flipCard(c){c.faceUp=!c.faceUp;renderBoard()}
 function openDetail(c){if(c.isToken){const root=$("detail-content");root.replaceChildren();const h=document.createElement("h2");h.textContent=c.tokenName||c.name;root.append(h);[["条件",c.tokenCondition],["ATK",c.tokenAtk],["DFN",c.tokenDfn]].forEach(([k,v])=>{const p=document.createElement("p");p.textContent=k+"："+(v||"—");root.append(p)});$("card-detail").showModal();return}const item=c.cardData||byItemId(c.itemId)||{};const root=$("detail-content");root.replaceChildren();const image=document.createElement("img");image.className="detail-card-image";const src=cardImage(item);if(src){image.src=src;image.alt=nameOf(item);root.append(image)}const title=document.createElement("h2");title.textContent=item&&nameOf(item)!=="カード"?nameOf(item):c.name;root.append(title);const fields=[["カード番号",item.card_id||item.territory_id],["読み",item.reading],["コスト",item.cost],["タイプ",item.card_type||item.territory_type],["種属",item.species],["ATK",item.atk],["DEF",item.def],["条件",Object.entries(item).filter(([k])=>/condition|条件|コンディション/i.test(k)).map(([,v])=>Array.isArray(v)?v.join("、"):v&&typeof v==="object"?JSON.stringify(v):String(v??"")).filter(Boolean).join("、")],["能力",item.effect_text],["公式キーワード",item.official_keywords]];for(const [label,value] of fields){if(value===undefined||value===null||String(value)==="")continue;const p=document.createElement("p"),b=document.createElement("strong"),span=document.createElement("span");b.textContent=label+"：";span.textContent=String(value);p.append(b,span);root.append(p)}const controls=document.createElement("div");controls.className="detail-actions";const flip=document.createElement("button");flip.textContent="表裏を切り替え";flip.onclick=()=>{flipCard(c);$("card-detail").close()};const rotate=document.createElement("button");rotate.textContent="90°回転";rotate.onclick=()=>{rotateCard(c,90);$("card-detail").close()};controls.append(flip,rotate);root.append(controls);$("card-detail").showModal()}
 function createDragGhost(c,x,y){removeDragGhost();const ghost=document.createElement("div");ghost.className="drag-ghost";if(c.isToken)ghost.textContent=c.tokenName||c.name;else ghost.append(makeCardFace(c.cardData||byItemId(c.itemId),c.faceUp));ghost.style.left=x+"px";ghost.style.top=y+"px";document.body.append(ghost);state.dragGhost=ghost}function moveDragGhost(x,y){if(state.dragGhost){state.dragGhost.style.left=x+"px";state.dragGhost.style.top=y+"px"}}function removeDragGhost(){state.dragGhost?.remove();state.dragGhost=null}function pointerDown(e,c,el){if(e.pointerType!=="touch"&&e.pointerType!=="pen")return;state.pointerDrag={uid:c.uid,startX:e.clientX,startY:e.clientY,moved:false}}
